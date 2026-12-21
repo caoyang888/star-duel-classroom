@@ -8,5 +8,6 @@
     <type fullname="Nova.Television.WireSnapshot" preserve="all"/>
     <type fullname="Nova.Television.WireQuestion" preserve="all"/>
     <type fullname="Nova.Television.WireChoice" preserve="all"/>
+    <type fullname="Nova.Television.TvThemeWire" preserve="all"/>
   </assembly>
 </linker>

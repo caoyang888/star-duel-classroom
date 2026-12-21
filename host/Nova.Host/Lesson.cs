@@ -23,7 +23,7 @@ internal sealed record Lesson(int SchemaVersion, string Scope, LessonQuestion[] 
         var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var q in lesson.Questions)
         {
-            q.CreateRound(new[] { "validation" }, 0, 1);
+            q.CreateRound(new[] { "validation" }, 0, 1, 1);
             if (q.ImageId != null && (!images.TryGetValue(q.ImageId, out var image) || image == null))
                 throw new InvalidDataException("Host lesson is missing a referenced question image.");
             if (q.ImageId != null) referenced.Add(q.ImageId);
@@ -39,8 +39,8 @@ internal sealed record Lesson(int SchemaVersion, string Scope, LessonQuestion[] 
 internal sealed record LessonQuestion(string Id, string Prompt, bool Multiple, Choice[] Choices, string[] CorrectChoiceIds,
     string ImageId)
 {
-    internal QuizRound CreateRound(IEnumerable<string> seatIds, long start, long duration) =>
-        new(Id, Prompt, Choices, Multiple, CorrectChoiceIds, seatIds, start, duration, 10);
+    internal QuizRound CreateRound(IEnumerable<string> seatIds, long start, long duration, int points) =>
+        new(Id, Prompt, Choices, Multiple, CorrectChoiceIds, seatIds, start, duration, points);
 }
 
 internal sealed record LessonImage(string MimeType, byte[] Base64)

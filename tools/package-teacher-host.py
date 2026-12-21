@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "host/Nova.Host/Nova.Host.csproj"
-PACKAGE_FILES = ("Nova.Host.dll", "Nova.Host.deps.json", "Nova.Host.runtimeconfig.json")
+PACKAGE_FILES = ("Nova.Host.dll", "Nova.Host.deps.json", "Nova.Host.runtimeconfig.json", "config/classroom_tbhostrules.json")
 
 
 def package(destination):
@@ -25,6 +25,7 @@ def package(destination):
         files = {name: (staging / name).read_bytes() for name in PACKAGE_FILES}
         script = (ROOT / "host/windows/Start-Nova.cmd").read_text(encoding="ascii").replace("\n", "\r\n")
         files["Start-Nova.cmd"] = script.encode("ascii")
+        files["Luban-LICENSE.txt"] = (ROOT / "host/Nova.Host/LubanRuntime/LICENSE").read_bytes()
         files["README.md"] = (ROOT / "docs/teacher-host.md").read_bytes()
         with ZipFile(destination, mode="x", compression=ZIP_DEFLATED) as bundle:
             for name in sorted(files):

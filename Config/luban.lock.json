@@ -1,0 +1,7 @@
+{
+  "version": "5.2.0",
+  "runtime": ".NET 10",
+  "archiveUrl": "https://github.com/focus-creative-games/luban/releases/download/v5.2.0/Luban.7z",
+  "archiveSha256": "7c03de9736c52bc5603b6e6abedb06c5bfae839bdcbac6710867a343e0096b95",
+  "runtimeSource": "https://github.com/focus-creative-games/luban_examples/tree/74aa042bf8db5830b87fc2b14038e38bd655e737/Projects/Csharp_DotNet_json/LubanLib"
+}

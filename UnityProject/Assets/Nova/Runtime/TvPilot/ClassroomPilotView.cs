@@ -27,6 +27,7 @@ namespace Nova.TvPilot
 
         private AndroidRemoteBridge androidRemote;
         private Font font;
+        private TvThemeSettings theme = TvThemeSettings.Default;
         private bool ownsFont;
         private RectTransform joinPanel, gamePanel;
         private InputField hostField, portField, codeField;
@@ -64,6 +65,12 @@ namespace Nova.TvPilot
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (FindObjectOfType<EventSystem>() == null)
                 new GameObject("Pilot EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
+            var config = Resources.Load<TextAsset>("Nova/classroom_tbtvtheme");
+            if (config == null || !TvThemeSettings.TryLoad(config.bytes, out theme))
+            {
+                theme = TvThemeSettings.Default;
+                Debug.LogWarning("NOVA TV pilot theme table missing or invalid; using safe defaults.");
+            }
             Build();
             androidRemote = gameObject.AddComponent<AndroidRemoteBridge>();
             androidRemote.Initialize(this);
@@ -351,9 +358,10 @@ namespace Nova.TvPilot
             scaler.matchWidthOrHeight = 0.5f;
             var root = canvas.GetComponent<RectTransform>();
             Layer(root, "Backdrop", 0, 0, 1, 1).gameObject.AddComponent<Image>().color = new Color32(11, 22, 39, 255);
-            var safe = Layer(root, "Title-safe region", .075f, .08f, .925f, .92f);
+            var inset = (1f - theme.TitleSafePercent / 100f) / 2f;
+            var safe = Layer(root, "Title-safe region", inset, inset, 1f - inset, 1f - inset);
             joinPanel = Layer(safe, "Join", 0, .13f, 1, 1);
-            Label(joinPanel, "Header", "星穹对决  NOVA", 72, .02f, .76f, .98f, .98f);
+            Label(joinPanel, "Header", theme.DisplayName, 72, .02f, .76f, .98f, .98f);
             hostField = Field(joinPanel, "Host address", "老师电脑 IP", "", .02f, .56f, .65f, .69f);
             portField = Field(joinPanel, "Player port", "端口", "48110", .69f, .56f, .97f, .69f);
             codeField = Field(joinPanel, "Room code", "12 位房间码", "", .02f, .39f, .97f, .52f);

@@ -1,0 +1,17 @@
+<module name="classroom">
+    <bean name="HostRules">
+        <var name="modeId" type="string" />
+        <var name="correctPoints" type="int#range=[1,100]" />
+        <var name="minSeats" type="int#range=[2,12]" />
+        <var name="maxSeats" type="int#range=[2,12]" />
+        <var name="defaultRoundSeconds" type="int#range=[5,180]" />
+    </bean>
+    <table name="TbHostRules" mode="one" value="HostRules" group="host" input="classroom-rules.json" />
+    <bean name="TvTheme">
+        <var name="modeId" type="string" />
+        <var name="themeId" type="string" />
+        <var name="displayName" type="string" />
+        <var name="titleSafePercent" type="int#range=[75,95]" />
+    </bean>
+    <table name="TbTvTheme" mode="one" value="TvTheme" group="client" input="tv-theme.json" />
+</module>

@@ -34,7 +34,7 @@ internal static class TeacherConsole
                         Console.WriteLine("课堂已关闭。");
                         return;
                     case "open":
-                        room.OpenFirst(Seconds(command));
+                        room.OpenFirst(Seconds(command, room.DefaultRoundSeconds));
                         Status(room);
                         break;
                     case "reveal" when command.Length == 1:
@@ -42,7 +42,7 @@ internal static class TeacherConsole
                         Status(room);
                         break;
                     case "next":
-                        room.AdvanceLesson(new NextRequest(room.TeacherStatus().RoundId, Seconds(command)));
+                        room.AdvanceLesson(new NextRequest(room.TeacherStatus().RoundId, Seconds(command, room.DefaultRoundSeconds)));
                         Status(room);
                         break;
                     default:
@@ -55,7 +55,7 @@ internal static class TeacherConsole
                 Console.WriteLine(e.Message switch
                 {
                     "invalid-duration" => "时长必须是 5 至 180 秒。",
-                    "at-least-two-ready-seats-required" => "至少要有两位玩家加入，并且所有座位都已就绪。",
+                    "at-least-two-ready-seats-required" => $"至少要有 {room.MinSeats} 位玩家加入，并且所有座位都已就绪。",
                     "room-already-started" => "课堂已经开始。要切到下一题，请先揭晓再用 next。",
                     "reveal-current-round-first" => "本题尚未揭晓。可等待截止，或用 reveal 提前揭晓。",
                     "question-not-open" => "还没开题，请先用 open。",
@@ -66,9 +66,9 @@ internal static class TeacherConsole
         }
     }
 
-    private static int Seconds(string[] command)
+    private static int Seconds(string[] command, int defaultSeconds)
     {
-        if (command.Length == 1) return 30;
+        if (command.Length == 1) return defaultSeconds;
         if (command.Length == 2 && int.TryParse(command[1], NumberStyles.None, CultureInfo.InvariantCulture, out var duration))
             return duration;
         throw RoomError.BadRequest("invalid-duration");

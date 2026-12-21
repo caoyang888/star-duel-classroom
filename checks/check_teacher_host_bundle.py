@@ -23,7 +23,8 @@ def check():
         dest = work / "解压主机"
         with ZipFile(bundle) as archive:
             assert set(archive.namelist()) == {
-                "Nova.Host.dll", "Nova.Host.deps.json", "Nova.Host.runtimeconfig.json", "Start-Nova.cmd", "README.md"}
+                "Nova.Host.dll", "Nova.Host.deps.json", "Nova.Host.runtimeconfig.json", "Start-Nova.cmd", "README.md",
+                "config/classroom_tbhostrules.json", "Luban-LICENSE.txt"}
             assert archive.testzip() is None
             archive.extractall(dest)
         lesson = work / "课程 样例.lesson.host.json"

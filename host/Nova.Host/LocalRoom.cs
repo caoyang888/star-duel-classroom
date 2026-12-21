@@ -9,6 +9,9 @@ internal sealed class LocalRoom
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly Dictionary<string, Seat> credentials = new(StringComparer.Ordinal);
     private readonly Lesson lesson;
+    private readonly ClassroomSettings rules;
+    internal int DefaultRoundSeconds => rules.DefaultRoundSeconds;
+    internal int MinSeats => rules.MinSeats;
     private QuizRound round;
     private int questionIndex = -1;
     private bool finished;
@@ -40,9 +43,10 @@ internal sealed class LocalRoom
     internal string RoomId { get; } = Guid.NewGuid().ToString("N");
     internal string Code { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
 
-    internal LocalRoom(Lesson lesson)
+    internal LocalRoom(Lesson lesson, ClassroomSettings rules)
     {
         this.lesson = lesson;
+        this.rules = rules;
     }
 
     internal object Join(string code)
@@ -53,7 +57,7 @@ internal sealed class LocalRoom
                 !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Code), Encoding.UTF8.GetBytes(code)))
                 throw RoomError.Unauthorized();
             if (round != null) throw RoomError.Conflict("room-already-started");
-            if (credentials.Count >= 12) throw RoomError.Conflict("room-full");
+            if (credentials.Count >= rules.MaxSeats) throw RoomError.Conflict("room-full");
             var id = $"s{credentials.Count + 1}";
             var credential = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             credentials.Add(credential, new Seat(id));
@@ -83,7 +87,7 @@ internal sealed class LocalRoom
         {
             if (round != null) throw RoomError.Conflict("room-already-started");
             if (seconds is < 5 or > 180) throw RoomError.BadRequest("invalid-duration");
-            if (credentials.Count < 2 || credentials.Values.Any(s => !s.Ready))
+            if (credentials.Count < rules.MinSeats || credentials.Values.Any(s => !s.Ready))
                 throw RoomError.Conflict("at-least-two-ready-seats-required");
             return StartRound(0, seconds, clock.ElapsedMilliseconds);
         }
@@ -110,7 +114,7 @@ internal sealed class LocalRoom
     private object StartRound(int index, int seconds, long now)
     {
         var q = lesson.Questions[index];
-        round = q.CreateRound(credentials.Values.Select(s => s.Id), now, seconds * 1000L);
+        round = q.CreateRound(credentials.Values.Select(s => s.Id), now, seconds * 1000L, rules.CorrectPoints);
         questionIndex = index;
         deadline = now + seconds * 1000L;
         foreach (var seat in credentials.Values)

@@ -6,6 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../../Config/Generated/Client/classroom_tbtvtheme.json"
+             Link="classroom_tbtvtheme.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../UnityProject/Assets/Nova/Runtime/Television/*.cs" Link="Television/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

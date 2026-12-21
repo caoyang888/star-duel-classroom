@@ -21,6 +21,14 @@ internal static class Program
             else HostIntegration.Run(args).GetAwaiter().GetResult();
             return;
         }
+        Case("loads the actual Luban-exported TV theme and rejects missing or invalid tables", () =>
+        {
+            var data = System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "classroom_tbtvtheme.json"));
+            Expect(TvThemeSettings.TryLoad(data, out var theme) && theme.ThemeId == "nova-pilot" &&
+                theme.DisplayName.Contains("星穹对决") && theme.TitleSafePercent == 85);
+            Expect(!TvThemeSettings.TryLoad(System.Text.Encoding.UTF8.GetBytes("[]"), out _));
+            Expect(!TvThemeSettings.TryLoad(System.Text.Encoding.UTF8.GetBytes("[{\"themeId\":\"x\"}]"), out _));
+        });
         Case("passive LAN notice validates size, version, port and sender", () =>
         {
             var loopback = System.Net.IPAddress.Loopback;

@@ -1,0 +1,9 @@
+[
+  {
+    "modeId": "classroom-duel",
+    "correctPoints": 10,
+    "minSeats": 2,
+    "maxSeats": 12,
+    "defaultRoundSeconds": 30
+  }
+]

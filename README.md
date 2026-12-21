@@ -13,3 +13,4 @@
 - 已验证独立 .NET 规则与 HTTP 主机。团结工程尚未通过编辑器导入、Android 打包或接入游戏框架。
 
 - [老师电脑主机试点包与主持命令](docs/teacher-host.md)
+- [Luban 静态配置和再生成流程](docs/configuration.md)

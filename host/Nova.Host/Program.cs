@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -28,8 +29,21 @@ if (!IPAddress.TryParse(bind, out var address) || address.Equals(IPAddress.Any) 
 var playerPort = Port("NOVA_PLAYER_PORT", 48110);
 var adminPort = Port("NOVA_ADMIN_PORT", 48111);
 if (playerPort == adminPort) throw new ArgumentException("Player and admin listeners must use distinct ports.");
+ClassroomSettings rules;
+try
+{
+    var path = Environment.GetEnvironmentVariable("NOVA_RULES_FILE") ??
+        Path.Combine(AppContext.BaseDirectory, "config", ClassroomSettings.Table + ".json");
+    rules = ClassroomSettings.Load(path);
+}
+catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidDataException or
+    InvalidOperationException or KeyNotFoundException or FormatException or Luban.SerializationException)
+{
+    Console.Error.WriteLine("无法加载课堂规则表。请恢复导表生成的 config/classroom_tbhostrules.json。");
+    return 65;
+}
 LocalRoom local;
-try { local = new LocalRoom(Lesson.Load(teacher ? args[1] : args[0])); }
+try { local = new LocalRoom(Lesson.Load(teacher ? args[1] : args[0]), rules); }
 catch (Exception e) when (teacher && (e is IOException or UnauthorizedAccessException or
     System.Text.Json.JsonException or ArgumentException or InvalidDataException))
 {
