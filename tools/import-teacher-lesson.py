@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Import a single legacy teacher JSON deck into a host-only NOVA lesson."""
 import argparse
+import sys
 import base64
 import binascii
 import hashlib
@@ -164,6 +165,10 @@ def main():
     except OSError as err:
         output.unlink(missing_ok=True)
         parser.exit(1, f"课包保存失败：{err}\n")
+    # A redirected Windows console may default to an ANSI code page.
+    # Logging must not turn a successfully written lesson into a failed import.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     print(f"已导入 {len(result['questions'])} 题、{len(result['images'])} 张题图")
 
 
