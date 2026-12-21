@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ $# != 1 || ! -f "$1" || ! -x "$1" ]]; then
+  printf '%s\n' '用法：tools/create-tuanjie-project.sh /absolute/path/to/Tuanjie' >&2
+  exit 64
+fi
+editor="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
+project="$repo/UnityProject"
+if [[ -e "$project" || -L "$project" ]]; then
+  printf '%s\n' 'UnityProject 已存在；不会覆盖。' >&2
+  exit 73
+fi
+mkdir -p "$repo/artifacts"
+log="$repo/artifacts/tuanjie-create.log"
+if ! "$editor" -batchmode -nographics -quit -createProject "$project" -logFile "$log"; then
+  printf '团结项目创建失败，查看：%s\n' "$log" >&2
+  exit 1
+fi
+if [[ ! -s "$project/ProjectSettings/ProjectVersion.txt" || ! -d "$project/Assets" ]]; then
+  printf '找不到生成的项目文件，查看：%s\n' "$log" >&2
+  exit 1
+fi
+cat "$project/ProjectSettings/ProjectVersion.txt"
