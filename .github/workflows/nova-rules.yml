@@ -9,6 +9,11 @@ on:
       - 'UnityProject/Assets/Nova/Runtime/TvPilot/**'
       - 'android/tv-pilot/**'
       - 'Config/Generated/Client/**'
+      - 'Config/Generated/Host/**'
+      - 'Config/Generated/HostCode/**'
+      - 'host/Nova.Host/**'
+      - 'tools/import-teacher-lesson.py'
+      - 'tools/requirements-assets.txt'
       - 'UnityProject/Assets/Nova/Content/Shared/Config/**'
       - 'tools/check-assets.py'
       - 'tools/export-tv-pilot.py'
@@ -44,3 +49,15 @@ jobs:
           mkdir -p /tmp/nova-remote
           javac --release 8 -d /tmp/nova-remote android/tv-pilot/RemoteKeyPolicy.java checks/android/RemoteKeyCheck.java
           java -cp /tmp/nova-remote net.novaclassroom.tv.RemoteKeyCheck
+
+      - name: Set up Python for synthetic classroom rehearsal
+        if: ${{ github.event.repository.private == false }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.1.0
+        with:
+          python-version: '3.12'
+      - name: Rehearse live classroom, reconnect and host restart
+        if: ${{ github.event.repository.private == false }}
+        run: |
+          python3 -m pip install -r tools/requirements-assets.txt
+          dotnet build host/Nova.Host --configuration Release
+          python3 -B checks/check_tv_host.py
