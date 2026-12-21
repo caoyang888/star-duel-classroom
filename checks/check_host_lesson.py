@@ -72,7 +72,7 @@ async def exercise(player, admin, admin_token):
         state = cmd("open", {"seconds": 60})
         previous_round = None
         expected_totals = [0, 0]
-        for number, selections in enumerate([(["对"], ["错"]), (["2"], ["3"]), (["2", "4"], ["2"]), (["B"], ["A"])], 1):
+        for number, selections in enumerate([(["对"], ["错"]), (["2"], ["2"]), (["2", "4"], ["2"]), (["B"], None)], 1):
             rnd = state["roundId"]
             assert state["questionNumber"] == number and state["questionCount"] == 4
             cmd("next", {"afterRoundId": rnd, "seconds": 60}, expected=409)
@@ -84,8 +84,9 @@ async def exercise(player, admin, admin_token):
                 assert snap["totalScore"] == expected_totals[index] and snap["questionCount"] == 4
                 assert snap["question"]["multiple"] is (number == 3)
                 assert set(snap["question"]) == {"prompt", "choices", "multiple"}
+                assert snap["stage"]["cue"] is None
                 by_label = {x["text"]: x["id"] for x in snap["question"]["choices"]}
-                option_ids = [by_label[x] for x in labels]
+                option_ids = [by_label[x] for x in labels] if labels else []
                 if previous_round:
                     submit(seat, previous_round, option_ids, "WrongRound")
                     cmd("next", {"afterRoundId": previous_round, "seconds": 60}, expected=409)
@@ -101,14 +102,30 @@ async def exercise(player, admin, admin_token):
                     with Image.open(BytesIO(image)) as picture:
                         assert picture.size == (1, 1)
                         picture.load()
-                submit(seat, rnd, option_ids, "Accepted")
-                submit(seat, rnd, option_ids, "Duplicate")
+                if labels:
+                    submit(seat, rnd, option_ids, "Accepted")
+                    submit(seat, rnd, option_ids, "Duplicate")
+                    during = player_call(seat, "snapshot")
+                    assert during["score"] is None and during["stage"] == snap["stage"]
             for _ in range(2):
                 cmd("reveal", {})
             expected_totals[0] += 10
             reveals = [await find_state(ws, seat, "reveal", number, rev)
                        for (ws, seat), rev in zip(((a, one), (b, two)), revs)]
-            assert [x["score"] for x in reveals] == [10, 0]
+            if number == 2:
+                expected_totals[1] += 10
+            assert [x["score"] for x in reveals] == [10, 10 if number == 2 else 0]
+            assert reveals[0]["stage"] == {"charge": number % 3, "streak": number,
+                                            "cue": "ultimate" if number == 3 else "hit"}
+            assert reveals[1]["stage"] == [
+                {"charge": 0, "streak": 0, "cue": "miss"},
+                {"charge": 1, "streak": 1, "cue": "hit"},
+                {"charge": 1, "streak": 0, "cue": "miss"},
+                {"charge": 1, "streak": 0, "cue": "unanswered"},
+            ][number - 1]
+            if number == 3:
+                async with start_stream(one) as resumed:
+                    assert await find_state(resumed, one, "reveal", 3, -1) == reveals[0]
             assert [x["totalScore"] for x in reveals] == expected_totals
             revs = [x["revision"] for x in reveals]
             previous_round = rnd
@@ -117,15 +134,15 @@ async def exercise(player, admin, admin_token):
         assert state["phase"] == "results"
         results = [await find_state(ws, seat, "results", 4, rev)
                    for (ws, seat), rev in zip(((a, one), (b, two)), revs)]
-        assert [x["totalScore"] for x in results] == [40, 0]
+        assert [x["totalScore"] for x in results] == [40, 10]
         for seat, result in zip(players, results):
-            assert result["question"] is None and result["imageId"] is None
+            assert result["question"] is None and result["imageId"] is None and result["stage"]["cue"] is None
             player_call(seat, "images/" + expected_image, expected=404)
         cmd("next", {"afterRoundId": previous_round, "seconds": 60}, expected=409)
         async with start_stream(one) as new_a:
             final = await find_state(new_a, one, "results", 4, -1)
             assert final == results[0]
-    print("PASS: four-question progression, stale advances, totals, image access, results reconnect")
+    print("PASS: four-question progression, stale advances, totals, reveal-only combo and charge, image access, reveal/results reconnect")
 
 
 if __name__ == "__main__":

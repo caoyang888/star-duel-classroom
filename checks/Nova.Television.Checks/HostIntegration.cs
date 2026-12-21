@@ -40,7 +40,9 @@ internal static class HostIntegration
         var first = await Admin<AdminRound>(admin, "open", "{\"seconds\":45}", ct);
         var f1 = await State(sa, ga, aw, RoomPhase.QuestionOpen, 1, ct);
         await State(sb, gb, bw, RoomPhase.QuestionOpen, 1, ct);
-        Check(f1.frame.Score == null && f1.frame.Prompt.Contains("1"), "pre-reveal snapshot");
+        Check(f1.frame.Score == null && f1.frame.Prompt.Contains("1") &&
+            f1.frame.HasStage && f1.frame.Cue == StageCue.None && TvScreenText.Stage(f1.frame) == "蓄力 0/3",
+            "pre-reveal snapshot");
 
         var pa = sa.Answer(Number(f1.frame, "对"));
         var pb = sb.Answer(Number(f1.frame, "错"));
@@ -66,6 +68,9 @@ internal static class HostIntegration
         var scoreA = await State(sa, ga, anew, RoomPhase.Reveal, 1, ct);
         var scoreB = await State(sb, gb, bnew, RoomPhase.Reveal, 1, ct);
         Check(scoreA.frame.Score == 10 && scoreB.frame.Score == 0, "independent scores");
+        Check(scoreA.frame.Cue == StageCue.Hit && scoreA.frame.Charge == 1 &&
+            TvScreenText.Stage(scoreA.frame) == "答对了 · 蓄力 1/3" &&
+            scoreB.frame.Cue == StageCue.Miss && scoreB.frame.Charge == 0, "typed per-seat duel feedback");
 
         var round = first;
         for (var number = 2; number <= 4; number++)

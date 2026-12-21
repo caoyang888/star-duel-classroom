@@ -36,7 +36,7 @@ namespace Nova.TvPilot
         private bool ownsFont;
         private RectTransform joinPanel, gamePanel;
         private InputField hostField, portField, codeField;
-        private Text connectionStatus, heading, prompt, progress, countdown;
+        private Text connectionStatus, heading, prompt, progress, countdown, stageStatus;
         private readonly Text[] choices = new Text[4];
         private Button ready, enter, submitChoice, leave, search;
         private readonly Button[] foundButtons = new Button[3];
@@ -130,6 +130,7 @@ namespace Nova.TvPilot
                 "老师将在电脑上开始课堂" : frame.Prompt;
             countdown.text = phase == RoomPhase.QuestionOpen && view.State == LinkState.Live ?
                 TvScreenText.SecondsLeft(frame, (long)((Time.realtimeSinceStartupAsDouble - frameTime) * 1000)) + " 秒" : "";
+            stageStatus.text = TvScreenText.Stage(frame);
             ready.gameObject.SetActive(lobby);
             ready.interactable = lobby && view.State == LinkState.Live && !frame.Ready && !readyBusy;
             ready.GetComponentInChildren<Text>().text = frame.Ready ? "已就绪" : "确认就绪";
@@ -384,8 +385,10 @@ namespace Nova.TvPilot
             }
             gamePanel = Layer(safe, "Classroom", 0, .14f, 1, 1);
             heading = Label(gamePanel, "Stage", "", 58, 0, .84f, .49f, 1);
-            progress = Label(gamePanel, "Score and progress", "", 30, 0, .73f, .7f, .85f);
+            progress = Label(gamePanel, "Score and progress", "", 30, 0, .73f, .52f, .85f);
             countdown = Label(gamePanel, "Countdown", "", 40, .78f, .86f, 1, 1);
+            stageStatus = Label(gamePanel, "Duel feedback", "", 32, .53f, .73f, 1, .85f);
+            stageStatus.alignment = TextAnchor.MiddleRight;
             prompt = Label(gamePanel, "Question", "", 46, 0, .55f, 1, .73f);
             var artBox = Layer(gamePanel, "Image bounds", 0, .03f, .46f, .54f);
             illustration = Layer(artBox, "Question image", 0, 0, 1, 1).gameObject.AddComponent<RawImage>();

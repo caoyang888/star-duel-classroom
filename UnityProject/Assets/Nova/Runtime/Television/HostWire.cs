@@ -20,6 +20,8 @@ namespace Nova.Television
         }
     }
 
+    public enum StageCue { None, Hit, Ultimate, Miss, Unanswered }
+
     public sealed class PlayerFrame
     {
         public TvSnapshot Snapshot { get; }
@@ -31,6 +33,10 @@ namespace Nova.Television
         public int QuestionNumber { get; }
         public int QuestionCount { get; }
         public long RemainingMs { get; }
+        public int Charge { get; }
+        public int Streak { get; }
+        public StageCue Cue { get; }
+        public bool HasStage { get; }
 
         internal PlayerFrame(WireSnapshot q)
         {
@@ -51,6 +57,22 @@ namespace Nova.Television
             QuestionNumber = q.QuestionNumber;
             QuestionCount = q.QuestionCount;
             RemainingMs = q.RemainingMs;
+            if (q.Stage != null && q.Stage.Charge >= 0 && q.Stage.Charge <= 2 && q.Stage.Streak >= 0)
+            {
+                HasStage = true;
+                Charge = q.Stage.Charge;
+                Streak = q.Stage.Streak;
+                if (phase == RoomPhase.Reveal)
+                {
+                    switch (q.Stage.Cue)
+                    {
+                        case "hit": Cue = StageCue.Hit; break;
+                        case "ultimate": Cue = StageCue.Ultimate; break;
+                        case "miss": Cue = StageCue.Miss; break;
+                        case "unanswered": Cue = StageCue.Unanswered; break;
+                    }
+                }
+            }
         }
     }
 
@@ -112,6 +134,13 @@ namespace Nova.Television
         [DataMember(Name = "questionNumber")] public int QuestionNumber { get; set; }
         [DataMember(Name = "questionCount")] public int QuestionCount { get; set; }
         [DataMember(Name = "remainingMs")] public long RemainingMs { get; set; }
+        [DataMember(Name = "stage")] public WireStage Stage { get; set; }
+    }
+    [DataContract] internal sealed class WireStage
+    {
+        [DataMember(Name = "charge")] public int Charge { get; set; }
+        [DataMember(Name = "streak")] public int Streak { get; set; }
+        [DataMember(Name = "cue")] public string Cue { get; set; }
     }
     [DataContract] internal sealed class WireQuestion
     {

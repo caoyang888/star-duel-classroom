@@ -36,7 +36,23 @@ internal sealed class LocalRoom
             return;
         var scores = round.GetFinalScores();
         foreach (var seat in credentials.Values)
-            seat.TotalScore += scores[seat.Id];
+        {
+            int points = scores[seat.Id];
+            seat.TotalScore += points;
+            if (!seat.Submitted)
+                seat.StageCue = "unanswered";
+            else if (points == 0)
+            {
+                seat.Streak = 0;
+                seat.StageCue = "miss";
+            }
+            else
+            {
+                seat.Hits++;
+                seat.Streak++;
+                seat.StageCue = seat.Charge == 0 ? "ultimate" : "hit";
+            }
+        }
         Advance();
     }
 
@@ -198,6 +214,7 @@ internal sealed class LocalRoom
                 protocolVersion = 1, roomId = RoomId, revision, seatId = seat.Id, seat.Ready, seat.Submitted, phase,
                 roundId = round?.Id, remainingMs = remaining, question = finished ? null : round?.GetQuestion(), score, totalScore = seat.TotalScore,
                 questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length,
+                stage = new { seat.Charge, seat.Streak, cue = phase == "reveal" ? seat.StageCue : null },
                 imageId = round == null || finished ? null : lesson.Questions[questionIndex].ImageId
             };
             return new(revision, snapshot, changed.Task, remaining);
@@ -217,6 +234,10 @@ internal sealed class LocalRoom
         internal bool Ready { get; set; }
         internal bool Submitted { get; set; }
         internal int TotalScore { get; set; }
+        internal int Hits { get; set; }
+        internal int Streak { get; set; }
+        internal int Charge => Hits % 3;
+        internal string StageCue { get; set; }
     }
 }
 

@@ -28,6 +28,22 @@ namespace Nova.Television
             }
         }
 
+        public static string Stage(PlayerFrame frame)
+        {
+            if (frame == null || !frame.HasStage || frame.Snapshot.Phase == RoomPhase.Lobby ||
+                frame.Snapshot.Phase == RoomPhase.Results) return "";
+
+            string charge = $"蓄力 {frame.Charge}/3";
+            switch (frame.Cue)
+            {
+                case StageCue.Ultimate: return "大招爆发";
+                case StageCue.Hit: return frame.Streak > 1 ? $"{frame.Streak} 连对 · {charge}" : "答对了 · " + charge;
+                case StageCue.Miss: return "再接再厉 · " + charge;
+                case StageCue.Unanswered: return "本题未作答 · " + charge;
+                default: return charge;
+            }
+        }
+
         public static int SecondsLeft(PlayerFrame frame, long elapsedMs)
         {
             if (frame?.Snapshot.Phase != RoomPhase.QuestionOpen) return 0;
