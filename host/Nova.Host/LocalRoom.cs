@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Nova.Rules;
 
 internal sealed class LocalRoom
@@ -11,6 +10,8 @@ internal sealed class LocalRoom
     private readonly Dictionary<string, Seat> credentials = new(StringComparer.Ordinal);
     private readonly Lesson lesson;
     private QuizRound round;
+    private int questionIndex = -1;
+    private bool finished;
     private long deadline;
     private long revision;
     private TaskCompletionSource changed = NewSignal();
@@ -28,8 +29,12 @@ internal sealed class LocalRoom
 
     private void RevealIfDue(long now, bool early = false)
     {
-        if (round is { Revealed: false } && round.TryReveal(now, early))
-            Advance();
+        if (round is not { Revealed: false } || !round.TryReveal(now, early))
+            return;
+        var scores = round.GetFinalScores();
+        foreach (var seat in credentials.Values)
+            seat.TotalScore += scores[seat.Id];
+        Advance();
     }
 
     internal string RoomId { get; } = Guid.NewGuid().ToString("N");
@@ -80,12 +85,50 @@ internal sealed class LocalRoom
             if (seconds is < 5 or > 180) throw RoomError.BadRequest("invalid-duration");
             if (credentials.Count < 2 || credentials.Values.Any(s => !s.Ready))
                 throw RoomError.Conflict("at-least-two-ready-seats-required");
-            var q = lesson.Questions[0];
+            return StartRound(0, seconds, clock.ElapsedMilliseconds);
+        }
+    }
+
+    internal object AdvanceLesson(NextRequest input)
+    {
+        lock (gate)
+        {
+            if (round == null || finished || !string.Equals(round.Id, input.AfterRoundId, StringComparison.Ordinal))
+                throw RoomError.Conflict("no-matching-current-round");
+            if (input.Seconds is < 5 or > 180) throw RoomError.BadRequest("invalid-duration");
             var now = clock.ElapsedMilliseconds;
-            deadline = now + seconds * 1000L;
-            round = q.CreateRound(credentials.Values.Select(s => s.Id), now, seconds * 1000L);
+            RevealIfDue(now);
+            if (!round.Revealed) throw RoomError.Conflict("reveal-current-round-first");
+            if (questionIndex + 1 < lesson.Questions.Length)
+                return StartRound(questionIndex + 1, input.Seconds, now);
+            finished = true;
             Advance();
-            return new { roundId = round.Id, remainingMs = deadline - now };
+            return new { roundId = round.Id, phase = "results", questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length };
+        }
+    }
+
+    private object StartRound(int index, int seconds, long now)
+    {
+        var q = lesson.Questions[index];
+        round = q.CreateRound(credentials.Values.Select(s => s.Id), now, seconds * 1000L);
+        questionIndex = index;
+        deadline = now + seconds * 1000L;
+        foreach (var seat in credentials.Values)
+            seat.Submitted = false;
+        Advance();
+        return new { roundId = round.Id, phase = "question-open", remainingMs = deadline - now,
+            questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length };
+    }
+
+    internal byte[] ReadQuestionImage(string token, string id)
+    {
+        lock (gate)
+        {
+            SeatFor(token);
+            // Only the asset associated with the visible question is available.
+            if (round == null || finished || !string.Equals(lesson.Questions[questionIndex].ImageId, id, StringComparison.Ordinal))
+                throw new RoomError(404, "image-not-available");
+            return lesson.Images[id].Bytes;
         }
     }
 
@@ -134,11 +177,13 @@ internal sealed class LocalRoom
             if (after == revision)
                 return new(revision, null, changed.Task, remaining);
             // Explicit role projection: never serialize the imported Lesson or other seats' data.
-            string phase = round == null ? "lobby" : round.Revealed ? "reveal" : "question-open";
+            string phase = finished ? "results" : round == null ? "lobby" : round.Revealed ? "reveal" : "question-open";
             int? score = round?.Revealed == true ? round.GetFinalScores()[seat.Id] : null;
             var snapshot = new {
                 protocolVersion = 1, roomId = RoomId, revision, seatId = seat.Id, seat.Ready, seat.Submitted, phase,
-                roundId = round?.Id, remainingMs = remaining, question = round?.GetQuestion(), score
+                roundId = round?.Id, remainingMs = remaining, question = finished ? null : round?.GetQuestion(), score, totalScore = seat.TotalScore,
+                questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length,
+                imageId = round == null || finished ? null : lesson.Questions[questionIndex].ImageId
             };
             return new(revision, snapshot, changed.Task, remaining);
         }
@@ -156,6 +201,7 @@ internal sealed class LocalRoom
         internal string Id { get; } = id;
         internal bool Ready { get; set; }
         internal bool Submitted { get; set; }
+        internal int TotalScore { get; set; }
     }
 }
 
@@ -164,30 +210,7 @@ internal sealed record Submission(string RoundId, string RequestId, string[] Cho
 internal sealed record JoinRequest(string Code);
 internal sealed record ReadyRequest(bool Ready);
 internal sealed record OpenRequest(int Seconds);
-internal sealed record Lesson(int SchemaVersion, string Scope, LessonQuestion[] Questions)
-{
-    internal static Lesson Load(string path)
-    {
-        if (!path.EndsWith(".lesson.host.json", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Expected a *.lesson.host.json created by the teacher import tool.");
-        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (input.Length > 128L * 1024 * 1024)
-            throw new InvalidDataException("Host lesson exceeds 128 MiB.");
-        var lesson = JsonSerializer.Deserialize<Lesson>(input, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        if (lesson?.SchemaVersion != 1 || lesson.Scope != "host-only" || lesson.Questions is not { Length: > 0 } ||
-            lesson.Questions.Any(q => q == null) ||
-            lesson.Questions.Select(q => q.Id).Distinct(StringComparer.Ordinal).Count() != lesson.Questions.Length)
-            throw new InvalidDataException("Unsupported, empty or duplicate-ID host lesson.");
-        foreach (var q in lesson.Questions)
-            q.CreateRound(new[] { "validation" }, 0, 1);
-        return lesson;
-    }
-}
-internal sealed record LessonQuestion(string Id, string Prompt, bool Multiple, Choice[] Choices, string[] CorrectChoiceIds)
-{
-    internal QuizRound CreateRound(IEnumerable<string> seatIds, long start, long duration) =>
-        new(Id, Prompt, Choices, Multiple, CorrectChoiceIds, seatIds, start, duration, 10);
-}
+internal sealed record NextRequest(string AfterRoundId, int Seconds);
 
 internal sealed class RoomError(int status, string code) : Exception(code)
 {

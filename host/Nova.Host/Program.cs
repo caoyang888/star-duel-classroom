@@ -68,9 +68,16 @@ app.MapGet("/health", () => new { protocolVersion = 1, status = "ok" });
 app.MapGet("/admin/room", () => new { local.RoomId, joinCode = local.Code });
 app.MapPost("/admin/open", (OpenRequest input) => local.OpenFirst(input.Seconds));
 app.MapPost("/admin/reveal", () => local.Reveal());
+app.MapPost("/admin/next", (NextRequest input) => local.AdvanceLesson(input));
 app.MapPost("/v1/join", (JoinRequest input) => local.Join(input.Code));
 app.MapPut("/v1/ready", (HttpContext ctx, ReadyRequest input) => local.SetReady(AdminHeader(ctx), input.Ready));
 app.MapGet("/v1/snapshot", (HttpContext ctx) => local.Snapshot(AdminHeader(ctx)));
+app.MapGet("/v1/images/{id}", (HttpContext ctx, string id) =>
+{
+    var bytes = local.ReadQuestionImage(AdminHeader(ctx), id);
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.Bytes(bytes, "image/png");
+});
 app.MapPost("/v1/submit", (HttpContext ctx, Submission input) => local.Submit(AdminHeader(ctx), input));
 app.Run();
 return 0;
