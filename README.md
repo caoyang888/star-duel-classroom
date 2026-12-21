@@ -4,6 +4,7 @@
 本分支不继承原网页游戏运行时，也不以浏览器或 WebView 作为 TV 游戏客户端。
 
 - [实现范围、数据设计与验收](docs/rewrite-plan.md)
+- [一键恢复步骤与持续提交约定](docs/RECOVERY.md) · [当前进度与阻断](docs/STATUS.md)
 - 云端引擎验证：`tools/create-tuanjie-project.sh /absolute/path/to/Tuanjie`
   （需官方团结编辑器及有效许可；脚本不会安装、激活或覆盖现有项目）。
 - 当前已手工建立最小项目骨架和批处理导入入口，尚未导入、编译、打包或接入游戏框架。
