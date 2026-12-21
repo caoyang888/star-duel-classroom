@@ -25,3 +25,7 @@ dotnet run -c Release --project checks/Nova.Television.Checks
 ```
 
 以上覆盖输入路由逻辑、C# 消息过滤和合成 Gradle 导出清单。没有编译 `NovaTvActivity` 所需的真实 Android/团结类库，没实机、没 APK。
+
+## 已安装团结的机器上批量导出
+
+从仓库根目录运行 `python3 -B tools/export-tv-pilot.py /absolute/path/to/Tuanjie artifacts/tv-debug`。需要 Python 3.12+、锁定版本的团结和 Android 模块；`artifacts` 必须已存在，`tv-debug` 不得已存在。脚本只导出已提交的工程，在临时副本生成场景，不改主工作区的 Assets、设置或缓存。保留来源提交、团结导出日志与接好遥控器的 Gradle 工程。用 Android Studio 打开生成的 `gradle/` 后仍需构建调试 APK、安装并用原装遥控器验证。此命令还没有在合资格的团结节点运行通过。
