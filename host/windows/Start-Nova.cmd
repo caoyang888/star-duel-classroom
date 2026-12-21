@@ -3,6 +3,7 @@ setlocal
 chcp 65001 >nul
 if "%~1"=="" (
     echo Usage: Start-Nova.cmd "C:\path\class.lesson.host.json" [local IPv4] [--discover]
+    echo        Start-Nova.cmd --list-network
     exit /b 64
 )
 where dotnet >nul 2>nul
@@ -15,6 +16,11 @@ if errorlevel 1 (
     echo Missing the Microsoft ASP.NET Core Runtime 10 for this CPU architecture.
     exit /b 69
 )
+if /I "%~1"=="--list-network" (
+    if not "%~2"=="" exit /b 64
+    dotnet "%~dp0Nova.Host.dll" --list-network
+    goto done
+)
 if "%~2"=="" (
     dotnet "%~dp0Nova.Host.dll" --teacher "%~f1"
 ) else (
@@ -24,4 +30,5 @@ if "%~2"=="" (
         dotnet "%~dp0Nova.Host.dll" --teacher "%~f1" "%~2" "%~3"
     )
 )
+:done
 exit /b %ERRORLEVEL%

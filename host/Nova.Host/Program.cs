@@ -3,12 +3,14 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
+if (args is ["--list-network"]) return TeacherConsole.ListNetwork();
+
 var teacher = args.Length > 0 && args[0] == "--teacher";
 var discover = teacher && args.Length >= 3 && args[^1] == "--discover";
 var count = args.Length - (discover ? 1 : 0);
 if ((!teacher && count != 1) || (teacher && count is < 2 or > 3))
 {
-    Console.Error.WriteLine("Usage: Nova.Host <path.lesson.host.json> | --teacher <path.lesson.host.json> [private IPv4] [--discover]");
+    Console.Error.WriteLine("Usage: Nova.Host <path.lesson.host.json> | --teacher <path.lesson.host.json> [private IPv4] [--discover] | --list-network");
     return 64;
 }
 var adminToken = teacher ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) :
@@ -23,7 +25,7 @@ var bind = teacher ? (count == 3 ? args[2] : "127.0.0.1") :
 if (!IPAddress.TryParse(bind, out var address) || address.Equals(IPAddress.Any) ||
     address.Equals(IPAddress.IPv6Any) || (teacher && !TeacherConsole.IsLocal(address, bind)))
 {
-    Console.Error.WriteLine("请选择明确的局域网 IPv4 地址；地址省略时只在本机试跑。");
+    Console.Error.WriteLine("请选择明确的局域网 IPv4 地址。用 Start-Nova.cmd --list-network 查看可选网卡；省略地址只在本机试跑。");
     return 64;
 }
 var playerPort = Port("NOVA_PLAYER_PORT", 48110);

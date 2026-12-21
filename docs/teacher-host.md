@@ -5,7 +5,7 @@
 ## 使用
 
 1. 此包需要 [Microsoft ASP.NET Core Runtime 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)，不是仅 .NET Desktop Runtime。在 Windows 安装与系统架构匹配的官方 ASP.NET Core Runtime，解压整个压缩包。
-2. 将已转换的 `.lesson.host.json` 放在本机自己能读写的位置。打开 CMD，执行：
+2. 将已转换的 `.lesson.host.json` 放在本机自己能读写的位置。打开 CMD，先用 `Start-Nova.cmd --list-network` 查看本机候选 IPv4，选择与电视同网的 Wi-Fi 或有线地址，不选 VPN/虚拟网卡。此命令不会启动房间或发送广播。再执行：
    ```bat
    Start-Nova.cmd "C:\Classroom\我的课包.lesson.host.json" 192.168.1.42
    ```

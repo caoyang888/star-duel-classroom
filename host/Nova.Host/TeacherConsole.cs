@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.NetworkInformation;
 using Nova.Television;
 using System.Text;
 
@@ -7,6 +8,39 @@ internal static class TeacherConsole
 {
     internal static bool IsLocal(IPAddress address, string original) =>
         address.ToString() == original && LanDiscovery.IsPrivateV4(address);
+
+    internal static int ListNetwork()
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        (IPAddress Address, string Adapter)[] local;
+        try
+        {
+            local = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up &&
+                    adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses
+                    .Where(item => LanDiscovery.IsPrivateV4(item.Address) && !IPAddress.IsLoopback(item.Address))
+                    .Select(item => (item.Address, Adapter: string.Concat(adapter.Name.Where(c => !char.IsControl(c))))))
+                .Distinct()
+                .OrderBy(item => item.Adapter, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Address.ToString(), StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception error) when (error is NetworkInformationException or PlatformNotSupportedException)
+        {
+            Console.Error.WriteLine("无法读取本机网卡，请用系统网络设置确认 IPv4 地址。");
+            return 69;
+        }
+
+        Console.WriteLine("本机局域网 IPv4（仅列出，不启动课堂）：");
+        foreach (var row in local)
+            Console.WriteLine($"  {row.Address}  {row.Adapter}");
+        if (local.Length == 0)
+            Console.WriteLine("未找到可用的专用 IPv4。请先连接教室网络。");
+        Console.WriteLine("请选择与电视同网的 Wi-Fi 或有线网卡，不要选 VPN 或虚拟网卡。");
+        Console.WriteLine("  127.0.0.1  仅本机试跑，电视不能使用。");
+        return 0;
+    }
 
     internal static async Task RunAsync(LocalRoom room, IPAddress address, int port, CancellationToken stop)
     {

@@ -1,5 +1,7 @@
 """Verify the produced archive and play a room through the actual teacher console."""
 import argparse
+from ipaddress import IPv4Address
+import socket
 import os
 from pathlib import Path
 from queue import Queue
@@ -45,6 +47,23 @@ def check(output=None):
         else:
             command = [dotnet, str(dest / "Nova.Host.dll"), "--teacher", str(lesson)]
             launch_dir = work
+        listing_command = [*command[:-1], "--list-network"] if os.name == "nt" else [
+            dotnet, str(dest / "Nova.Host.dll"), "--list-network"]
+        listing = subprocess.run(listing_command, cwd=launch_dir, env=env, capture_output=True,
+                                 encoding="utf-8", timeout=8)
+        if os.name != "nt" and listing.returncode == 69:
+            # Restricted Linux runners may block interface enumeration; the Windows job must succeed.
+            assert "无法读取本机网卡" in listing.stderr
+            print("PASS network-list fallback on restricted Linux runner")
+        else:
+            assert listing.returncode == 0, listing
+            assert "127.0.0.1  仅本机试跑" in listing.stdout and "房间码" not in listing.stdout
+            for ip in re.findall(r"^  ([0-9.]+)  ", listing.stdout, flags=re.M):
+                assert IPv4Address(ip).is_private
+            print("PASS local adapter listing from unpacked teacher bundle")
+        for port in (player, admin):
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))  # Network listing must never open a game or admin listener.
         refused = subprocess.run([*command, "0.0.0.0"], cwd=launch_dir, env=env, capture_output=True, timeout=8)
         assert refused.returncode == 64, refused
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
