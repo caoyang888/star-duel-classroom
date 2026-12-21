@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace Nova.Television
 {
     // A bounded HTTP/WS client for the trusted-LAN pilot, independent of the Unity UI thread.
-    public sealed class HostTransport : IDisposable
+    public sealed class HostTransport : IPlayerLink, IDisposable
     {
         private const string Protocol = "nova.v1";
         private const int JsonLimit = 256 * 1024;
@@ -32,6 +32,9 @@ namespace Nova.Television
             };
             events = new UriBuilder("ws", ipv4, port, "/v1/events").Uri;
         }
+
+        async Task<IPlayerEvents> IPlayerLink.OpenEventsAsync(TvSeat seat, CancellationToken stop) =>
+            await OpenEventsAsync(seat, stop).ConfigureAwait(false);
 
         private static bool IsLocal(IPAddress address)
         {
@@ -159,7 +162,7 @@ namespace Nova.Television
         internal HostStatusException(HttpStatusCode status) : base($"Host HTTP status {(int)status}.") { StatusCode = status; }
     }
 
-    public sealed class PlayerEventStream : IDisposable
+    public sealed class PlayerEventStream : IPlayerEvents
     {
         private readonly ClientWebSocket socket;
         private readonly int limit;

@@ -20,6 +20,11 @@ internal static class HostIntegration
         using var host = new HostTransport("127.0.0.1", int.Parse(args[1]));
 
         var code = await Admin<AdminRoom>(admin, "room", null, ct);
+        if (args[0] == "controller")
+        {
+            await ControllerScenario(host, admin, code.Code, ct);
+            return;
+        }
         var a = await host.JoinAsync(code.Code, ct);
         var b = await host.JoinAsync(code.Code, ct);
         var sa = new TvSession();
@@ -99,6 +104,117 @@ internal static class HostIntegration
             }
         }
         Console.WriteLine("PASS two C# TV clients connected to NOVA host, recovered ballots, received classroom PNG and final scores");
+    }
+
+    private static async Task ControllerScenario(HostTransport host, HttpClient admin, string code, CancellationToken ct)
+    {
+        using var leave = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var leftWire = new DropFirstBallot(host, afterDelivery: false);
+        var rightWire = new DropFirstBallot(host, afterDelivery: true);
+        var left = new ClassroomConnection(leftWire);
+        var right = new ClassroomConnection(rightWire);
+        var a = left.RunAsync(code, leave.Token);
+        var b = right.RunAsync(code, leave.Token);
+        try
+        {
+            await Until(() => left.View.State == LinkState.Live && right.View.State == LinkState.Live, ct);
+            Check(await left.SetReadyAsync(true, ct), "left ready");
+            Check(await right.SetReadyAsync(true, ct), "right ready");
+            await Admin<AdminRound>(admin, "open", "{\"seconds\":45}", ct);
+            await Until(() => left.View.CanAnswer && right.View.CanAnswer, ct);
+            var l = left.View;
+            var r = right.View;
+            left.OnAndroidKey(8 + (Number(l.Frame, "对") - RemoteKey.One), true, 0);
+            right.OnAndroidKey(145 + (Number(r.Frame, "错") - RemoteKey.One), true, 0);
+            await Until(() =>
+            {
+                var currentLeft = left.View;
+                var currentRight = right.View;
+                return currentLeft.Generation > l.Generation && currentRight.Generation > r.Generation &&
+                    currentLeft.State == LinkState.Live && currentRight.State == LinkState.Live &&
+                    currentLeft.Frame.Snapshot.Submitted && currentRight.Frame.Snapshot.Submitted;
+            }, ct);
+            Check(leftWire.Submits == 2 && rightWire.Submits == 1 && leftWire.ReusedExactly,
+                "controller retries only lost command with same ID and picks");
+            Check(left.View.Frame.Snapshot.SeatId == l.Frame.Snapshot.SeatId &&
+                right.View.Frame.Snapshot.SeatId == r.Frame.Snapshot.SeatId, "controller preserved both seats");
+            await Admin<AdminRound>(admin, "reveal", "{}", ct);
+            await Until(() => left.View.Frame.Score == 10 && right.View.Frame.Score == 0, ct);
+            Check(left.OnAndroidKey(4, true, 0), "leave confirmation intent");
+        }
+        finally
+        {
+            leave.Cancel();
+            await Task.WhenAll(a, b);
+        }
+        Check(left.View.State == LinkState.Idle && right.View.State == LinkState.Idle &&
+            left.View.Frame == null && right.View.Frame == null, "leave cleared classroom views");
+        Console.WriteLine("PASS controller drove hardware-key mapping, automatically reconnected both real clients, reused seats and cleared on leave");
+    }
+
+    private static async Task Until(Func<bool> test, CancellationToken ct)
+    {
+        for (;;)
+        {
+            if (test()) return;
+            await Task.Delay(20, ct);
+        }
+    }
+
+    // Drop exactly one real HTTP transaction at each side of delivery.
+    private sealed class DropFirstBallot : IPlayerLink
+    {
+        private readonly IPlayerLink wire;
+        private readonly bool afterDelivery;
+        private BallotCommand first;
+        private int submits;
+        private int streams;
+
+        internal DropFirstBallot(IPlayerLink wire, bool afterDelivery)
+        {
+            this.wire = wire;
+            this.afterDelivery = afterDelivery;
+        }
+
+        internal int Submits => Volatile.Read(ref submits);
+        internal bool ReusedExactly { get; private set; }
+
+        public Task<TvSeat> JoinAsync(string code, CancellationToken ct) => wire.JoinAsync(code, ct);
+        public Task SetReadyAsync(TvSeat seat, bool ready, CancellationToken ct) => wire.SetReadyAsync(seat, ready, ct);
+        public Task<PlayerFrame> SnapshotAsync(TvSeat seat, CancellationToken ct) => wire.SnapshotAsync(seat, ct);
+        public async Task<IPlayerEvents> OpenEventsAsync(TvSeat seat, CancellationToken ct)
+        {
+            var opened = await wire.OpenEventsAsync(seat, ct);
+            return Interlocked.Increment(ref streams) == 1 && afterDelivery ? new MissConfirmFrame(opened) : opened;
+        }
+
+        private sealed class MissConfirmFrame : IPlayerEvents
+        {
+            private readonly IPlayerEvents wire;
+            internal MissConfirmFrame(IPlayerEvents wire) { this.wire = wire; }
+            public async Task<PlayerFrame> ReadAsync(CancellationToken ct)
+            {
+                var frame = await wire.ReadAsync(ct);
+                if (frame?.Snapshot.Submitted == true) await Task.Delay(Timeout.Infinite, ct);
+                return frame;
+            }
+            public void Dispose() => wire.Dispose();
+        }
+        public Task<byte[]> FetchImageAsync(TvSeat seat, string id, CancellationToken ct) => wire.FetchImageAsync(seat, id, ct);
+
+        public async Task<SubmitReceipt> SubmitAsync(TvSeat seat, BallotCommand ballot, CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref submits) == 1)
+            {
+                first = ballot;
+                if (afterDelivery)
+                    Check(await wire.SubmitAsync(seat, ballot, ct) == SubmitReceipt.Accepted, "right delivered before loss");
+                throw new System.IO.IOException("Synthetic transport loss.");
+            }
+            ReusedExactly = ballot.RequestId == first.RequestId && ballot.RoundId == first.RoundId &&
+                ballot.ChoiceIds.SequenceEqual(first.ChoiceIds);
+            return await wire.SubmitAsync(seat, ballot, ct);
+        }
     }
 
     private static uint UInt32Network(byte[] bytes, int offset) =>

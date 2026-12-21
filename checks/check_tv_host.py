@@ -30,11 +30,12 @@ def prepare(lesson):
                    check=True)
 
 
-def exercise(player, admin, admin_token):
+def exercise(player, admin, admin_token, mode="host"):
     subprocess.run([os.environ.get("DOTNET", "dotnet"), "run", "--no-build", "-c", "Release",
-                    "--project", "checks/Nova.Television.Checks", "--", "host", str(player), str(admin)],
+                    "--project", "checks/Nova.Television.Checks", "--", mode, str(player), str(admin)],
                    cwd=ROOT, check=True, timeout=35, env={**os.environ, "NOVA_ADMIN_TOKEN": admin_token})
 
 
 if __name__ == "__main__":
     main(exercise, prepare)
+    main(lambda *args: exercise(*args, mode="controller"), prepare)

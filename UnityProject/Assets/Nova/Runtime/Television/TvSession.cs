@@ -82,6 +82,7 @@ namespace Nova.Television
         public long Generation { get; private set; }
         public int Focus { get; private set; }
         public bool HasPendingSubmission => pending != null;
+        internal bool IsPending(BallotCommand command) => ReferenceEquals(command, pending);
         public bool CanAnswer => State == LinkState.Live && Current?.Phase == RoomPhase.QuestionOpen &&
             !Current.Submitted && !locked && pending == null;
 
@@ -99,6 +100,14 @@ namespace Nova.Television
             Current = null;
             ResetRound();
             return BeginWait();
+        }
+
+        internal void End()
+        {
+            Generation++;
+            State = LinkState.Idle;
+            Current = null;
+            ResetRound();
         }
 
         public bool Disconnected(long generation)
