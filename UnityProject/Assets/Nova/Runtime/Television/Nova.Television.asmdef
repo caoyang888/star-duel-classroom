@@ -1,0 +1,6 @@
+{
+  "name": "Nova.Television",
+  "rootNamespace": "Nova.Television",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}
