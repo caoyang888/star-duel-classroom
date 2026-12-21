@@ -118,12 +118,16 @@ internal static class HostIntegration
         try
         {
             await Until(() => left.View.State == LinkState.Live && right.View.State == LinkState.Live, ct);
+            Check(TvScreenText.Status(left.View).Contains("确认就绪"), "lobby actionable");
             Check(await left.SetReadyAsync(true, ct), "left ready");
             Check(await right.SetReadyAsync(true, ct), "right ready");
             await Admin<AdminRound>(admin, "open", "{\"seconds\":45}", ct);
             await Until(() => left.View.CanAnswer && right.View.CanAnswer, ct);
             var l = left.View;
             var r = right.View;
+            Check(TvScreenText.Status(l).Contains("按 1–4"), "live choice instructions");
+            Check(TvScreenText.SecondsLeft(l.Frame, 0) > 0 && TvScreenText.SecondsLeft(l.Frame, 50_000) == 0,
+                "visual countdown clamps without changing host state");
             left.OnAndroidKey(8 + (Number(l.Frame, "对") - RemoteKey.One), true, 0);
             right.OnAndroidKey(145 + (Number(r.Frame, "错") - RemoteKey.One), true, 0);
             await Until(() =>
@@ -134,12 +138,14 @@ internal static class HostIntegration
                     currentLeft.State == LinkState.Live && currentRight.State == LinkState.Live &&
                     currentLeft.Frame.Snapshot.Submitted && currentRight.Frame.Snapshot.Submitted;
             }, ct);
+            Check(TvScreenText.Status(left.View).Contains("已交卷"), "confirmed submission displayed");
             Check(leftWire.Submits == 2 && rightWire.Submits == 1 && leftWire.ReusedExactly,
                 "controller retries only lost command with same ID and picks");
             Check(left.View.Frame.Snapshot.SeatId == l.Frame.Snapshot.SeatId &&
                 right.View.Frame.Snapshot.SeatId == r.Frame.Snapshot.SeatId, "controller preserved both seats");
             await Admin<AdminRound>(admin, "reveal", "{}", ct);
             await Until(() => left.View.Frame.Score == 10 && right.View.Frame.Score == 0, ct);
+            Check(TvScreenText.Status(left.View).Contains("本题得分 10"), "revealed score displayed");
             Check(left.OnAndroidKey(4, true, 0), "leave confirmation intent");
         }
         finally

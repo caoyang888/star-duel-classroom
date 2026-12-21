@@ -1,0 +1,6 @@
+{
+  "name": "Nova.TvPilot",
+  "rootNamespace": "Nova.TvPilot",
+  "references": ["Nova.Television", "UnityEngine.UI"],
+  "autoReferenced": true
+}
