@@ -3,26 +3,47 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST_TABLE = "classroom_tbhostrules.json"
-CLIENT_TABLE = "classroom_tbtvtheme.json"
+CLIENT_TABLES = ("classroom_tbtvtheme.json", "classroom_tbtvmode.json")
 EXPECTED = {
-    f"Host/{HOST_TABLE}", f"Client/{CLIENT_TABLE}",
+    f"Host/{HOST_TABLE}", *(f"Client/{name}" for name in CLIENT_TABLES),
     "HostCode/HostTables.cs", "HostCode/classroom/HostRules.cs", "HostCode/classroom/TbHostRules.cs",
 }
 
 
-def noncanonical_rows(host, client):
+def validate_rows(host, themes, modes):
     hd, = json.loads(host)
-    cd, = json.loads(client)
-    return (set(hd) != {"modeId", "correctPoints", "minSeats", "maxSeats", "defaultRoundSeconds"} or
-            set(cd) != {"modeId", "themeId", "displayName", "titleSafePercent"} or
-            hd["modeId"] != "classroom-duel" or cd["modeId"] != hd["modeId"] or
-            hd["minSeats"] > hd["maxSeats"] or not cd["themeId"].strip() or not cd["displayName"].strip())
+    if (set(hd) != {"modeId", "correctPoints", "minSeats", "maxSeats", "defaultRoundSeconds"} or
+            hd["modeId"] != "classroom-duel" or hd["minSeats"] > hd["maxSeats"]):
+        raise ValueError("Invalid host rules or seat limits.")
+    palette_keys = {"ink", "backdrop", "panel", "focus", "selected"}
+    theme_ids = set()
+    for row in json.loads(themes):
+        if (set(row) != palette_keys | {"themeId", "titleSafePercent"} or
+                not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", row["themeId"]) or
+                len(row["themeId"]) > 64 or row["themeId"] in theme_ids or
+                len({row[k] for k in palette_keys}) != len(palette_keys) or
+                not all(re.fullmatch(r"[0-9A-F]{6}", row[k]) for k in palette_keys)):
+            raise ValueError("Invalid TV palette or duplicate theme ID.")
+        theme_ids.add(row["themeId"])
+    mode_ids = set()
+    for row in json.loads(modes):
+        if (set(row) != {"modeId", "displayName", "defaultThemeId", "alternateThemeId"} or
+                not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", row["modeId"]) or
+                len(row["modeId"]) > 64 or row["modeId"] in mode_ids or
+                not row["displayName"].strip() or len(row["displayName"]) > 64 or
+                row["defaultThemeId"] == row["alternateThemeId"] or
+                not {row["defaultThemeId"], row["alternateThemeId"]} <= theme_ids):
+            raise ValueError("Invalid TV mode or missing theme reference.")
+        mode_ids.add(row["modeId"])
+    if hd["modeId"] not in mode_ids or len(theme_ids) > 32 or len(mode_ids) > 32:
+        raise ValueError("Missing television mode for host rules or table exceeds TV size budget.")
 
 
 def generate(luban, config, output, verify=False):
@@ -43,8 +64,9 @@ def generate(luban, config, output, verify=False):
                   .strip() + "\n").encode("utf-8")
             for rel in EXPECTED
         }
-        if noncanonical_rows(canonical[f"Host/{HOST_TABLE}"], canonical[f"Client/{CLIENT_TABLE}"]):
-            raise ValueError("Invalid cross-target modes, seat limits or published fields.")
+        if any(len(canonical[f"Client/{name}"]) > 16384 for name in CLIENT_TABLES):
+            raise ValueError("TV table exceeds byte limit.")
+        validate_rows(canonical[f"Host/{HOST_TABLE}"], *(canonical[f"Client/{name}"] for name in CLIENT_TABLES))
         existing = {f.relative_to(output).as_posix() for f in output.rglob("*") if f.is_file()}
         if existing - EXPECTED:
             raise ValueError(f"Unexpected existing files: {sorted(existing - EXPECTED)}")
@@ -58,14 +80,15 @@ def generate(luban, config, output, verify=False):
                 dest.write_bytes(data)
 
         if output == ROOT / "Config/Generated":
-            mirror = (ROOT / "UnityProject/Assets/Nova/Content/Shared/Config/Resources/Nova" / CLIENT_TABLE)
-            data = canonical[f"Client/{CLIENT_TABLE}"]
-            if verify:
-                if not mirror.exists() or mirror.read_bytes() != data:
-                    raise ValueError("TV Resource does not match the generated client table.")
-            else:
-                mirror.parent.mkdir(parents=True, exist_ok=True)
-                mirror.write_bytes(data)
+            for name in CLIENT_TABLES:
+                mirror = (ROOT / "UnityProject/Assets/Nova/Content/Shared/Config/Resources/Nova" / name)
+                data = canonical[f"Client/{name}"]
+                if verify:
+                    if not mirror.exists() or mirror.read_bytes() != data:
+                        raise ValueError("TV Resource does not match the generated client table.")
+                else:
+                    mirror.parent.mkdir(parents=True, exist_ok=True)
+                    mirror.write_bytes(data)
 
 
 if __name__ == "__main__":

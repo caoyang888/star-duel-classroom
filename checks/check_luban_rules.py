@@ -72,6 +72,24 @@ def run(luban):
         assert denied.returncode != 0 and "seat limits" in denied.stderr
         assert json.loads(table.read_text(encoding="utf-8"))[0]["minSeats"] == 3
 
+        rules.update(minSeats=3, maxSeats=3)
+        source.write_text(json.dumps(rules), encoding="utf-8")
+        mode_file = config / "Data/tv-mode/classroom-duel.json"
+        mode = json.loads(mode_file.read_text(encoding="utf-8"))
+        mode.update(modeId="fixture-mode", displayName="复用主题")
+        (mode_file.parent / "fixture-mode.json").write_text(json.dumps(mode), encoding="utf-8")
+        subprocess.run([*cmd, "--config", config, "--output", output], check=True, stdout=subprocess.DEVNULL)
+        tv_modes = output / "Client/classroom_tbtvmode.json"
+        prior = tv_modes.read_bytes()
+        actual = {row["modeId"]: row for row in json.loads(prior)}
+        assert actual["fixture-mode"]["alternateThemeId"] == actual["classroom-duel"]["alternateThemeId"]
+        mode.update(alternateThemeId="missing-theme")
+        (mode_file.parent / "fixture-mode.json").write_text(json.dumps(mode), encoding="utf-8")
+        denied = subprocess.run([*cmd, "--config", config, "--output", output], capture_output=True, text=True)
+        assert denied.returncode != 0 and "missing theme reference" in denied.stderr
+        assert tv_modes.read_bytes() == prior
+        print("PASS a second mode reuses the same theme; dangling references fail before overwriting export")
+
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)

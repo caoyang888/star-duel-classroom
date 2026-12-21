@@ -4,6 +4,9 @@ using Nova.Television;
 
 internal static class Program
 {
+    private static byte[] Exported(string table) => System.IO.File.ReadAllBytes(
+        System.IO.Path.Combine(AppContext.BaseDirectory, "classroom_tbtv" + table + ".json"));
+
     private static int count;
     private static readonly string[] Choices = { "A", "B", "C", "D" };
 
@@ -21,13 +24,44 @@ internal static class Program
             else HostIntegration.Run(args).GetAwaiter().GetResult();
             return;
         }
-        Case("loads the actual Luban-exported TV theme and rejects missing or invalid tables", () =>
+        Case("two Luban palettes for the same mode and an unknown override falls back", () =>
         {
-            var data = System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory, "classroom_tbtvtheme.json"));
-            Expect(TvThemeSettings.TryLoad(data, out var theme) && theme.ThemeId == "nova-pilot" &&
-                theme.DisplayName.Contains("星穹对决") && theme.TitleSafePercent == 85);
-            Expect(!TvThemeSettings.TryLoad(System.Text.Encoding.UTF8.GetBytes("[]"), out _));
-            Expect(!TvThemeSettings.TryLoad(System.Text.Encoding.UTF8.GetBytes("[{\"themeId\":\"x\"}]"), out _));
+            var palettes = Exported("theme");
+            var modes = Exported("mode");
+            var mode = TvThemeSettings.ClassroomModeId;
+            Expect(TvThemeSettings.TryLoad(palettes, modes, mode, null, out var normal) &&
+                normal.ThemeId == "nova-pilot" && normal.DisplayName.Contains("星穹对决") &&
+                normal.TitleSafePercent == 85 && normal.Backdrop == 0x0B1627);
+            Expect(TvThemeSettings.TryLoad(palettes, modes, mode, "nova-ember", out var ember) &&
+                ember.ThemeId == "nova-ember" && ember.Ink == 0xFFF1D9 && ember.TitleSafePercent == 90 &&
+                ember.Focus != normal.Focus && ember.DisplayName == normal.DisplayName);
+            Expect(TvThemeSettings.TryLoad(palettes, modes, mode, "NOVA-EMBER", out var fallback) &&
+                fallback.ThemeId == normal.ThemeId);
+        });
+        Case("TV checks mode and palette references and rejects malformed or duplicate exports", () =>
+        {
+            var palettes = Exported("theme");
+            var modes = Exported("mode");
+            var utf8 = System.Text.Encoding.UTF8;
+            string modeBody = utf8.GetString(modes);
+            string themeBody = utf8.GetString(palettes);
+            var mode = TvThemeSettings.ClassroomModeId;
+            Expect(!TvThemeSettings.TryLoad(null, modes, mode, null, out var safe) &&
+                ReferenceEquals(safe, TvThemeSettings.Default));
+            Expect(!TvThemeSettings.TryLoad(utf8.GetBytes("[]"), modes, mode, null, out _));
+            Expect(!TvThemeSettings.TryLoad(utf8.GetBytes("{not JSON"), modes, mode, null, out _));
+            Expect(!TvThemeSettings.TryLoad(utf8.GetBytes(themeBody.Replace("nova-ember", "nova-pilot")),
+                modes, mode, null, out _));
+            Expect(!TvThemeSettings.TryLoad(utf8.GetBytes(themeBody.Replace("ECF4FF", "xxF4FF")),
+                modes, mode, null, out _));
+            Expect(!TvThemeSettings.TryLoad(palettes, utf8.GetBytes(modeBody.Replace("nova-ember", "missing")),
+                mode, null, out _));
+            Expect(!TvThemeSettings.TryLoad(palettes, modes, "unknown-mode", null, out _));
+            var second = modeBody.Trim().TrimStart('[').TrimEnd(']').Trim().Replace(mode, "fixture-mode")
+                .Replace("星穹对决  NOVA", "复用主题");
+            var shared = utf8.GetBytes(modeBody.Trim().TrimEnd(']') + "," + second + "]");
+            Expect(TvThemeSettings.TryLoad(palettes, shared, "fixture-mode", "nova-ember", out var reused) &&
+                reused.ThemeId == "nova-ember" && reused.DisplayName == "复用主题");
         });
         Case("passive LAN notice validates size, version, port and sender", () =>
         {

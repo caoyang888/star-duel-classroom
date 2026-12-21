@@ -1,8 +1,20 @@
 [
   {
-    "modeId": "classroom-duel",
+    "themeId": "nova-ember",
+    "titleSafePercent": 90,
+    "ink": "FFF1D9",
+    "backdrop": "241420",
+    "panel": "402A38",
+    "focus": "8D4938",
+    "selected": "6B4D20"
+  },
+  {
     "themeId": "nova-pilot",
-    "displayName": "星穹对决  NOVA",
-    "titleSafePercent": 85
+    "titleSafePercent": 85,
+    "ink": "ECF4FF",
+    "backdrop": "0B1627",
+    "panel": "192B41",
+    "focus": "1F6075",
+    "selected": "147059"
   }
 ]

@@ -5,6 +5,10 @@ on:
     branches: [rewrite/tuanjie-nova]
     paths:
       - 'UnityProject/Assets/Nova/Runtime/Rules/**'
+      - 'UnityProject/Assets/Nova/Runtime/Television/**'
+      - 'Config/Generated/Client/**'
+      - 'UnityProject/Assets/Nova/Content/Shared/Config/**'
+      - 'tools/check-assets.py'
       - 'checks/**'
       - 'global.json'
       - '.github/workflows/nova-rules.yml'
@@ -25,3 +29,4 @@ jobs:
           global-json-file: global.json
       - run: python3 tools/check-assets.py
       - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
+      - run: dotnet run --configuration Release --project checks/Nova.Television.Checks

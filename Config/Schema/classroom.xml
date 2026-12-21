@@ -8,10 +8,20 @@
     </bean>
     <table name="TbHostRules" mode="one" value="HostRules" group="host" input="classroom-rules.json" />
     <bean name="TvTheme">
-        <var name="modeId" type="string" />
         <var name="themeId" type="string" />
-        <var name="displayName" type="string" />
         <var name="titleSafePercent" type="int#range=[75,95]" />
+        <var name="ink" type="string" />
+        <var name="backdrop" type="string" />
+        <var name="panel" type="string" />
+        <var name="focus" type="string" />
+        <var name="selected" type="string" />
     </bean>
-    <table name="TbTvTheme" mode="one" value="TvTheme" group="client" input="tv-theme.json" />
+    <table name="TbTvTheme" index="themeId" value="TvTheme" group="client" mode="map" input="tv-theme" />
+    <bean name="TvMode">
+        <var name="modeId" type="string" />
+        <var name="displayName" type="string" />
+        <var name="defaultThemeId" type="string" />
+        <var name="alternateThemeId" type="string" />
+    </bean>
+    <table name="TbTvMode" index="modeId" value="TvMode" group="client" mode="map" input="tv-mode" />
 </module>

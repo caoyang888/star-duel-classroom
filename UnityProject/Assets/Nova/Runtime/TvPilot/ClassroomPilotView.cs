@@ -13,10 +13,15 @@ namespace Nova.TvPilot
     public sealed class ClassroomPilotView : MonoBehaviour
     {
         [SerializeField] private Font classroomFont;
-        private static readonly Color Ink = new Color32(236, 244, 255, 255);
-        private static readonly Color Panel = new Color32(25, 43, 65, 255);
-        private static readonly Color Focus = new Color32(31, 96, 117, 255);
-        private static readonly Color Selected = new Color32(20, 112, 89, 255);
+        [SerializeField] private string preferredThemeId;
+        private Color Ink => ThemeColor(theme.Ink);
+        private Color Panel => ThemeColor(theme.Panel);
+        private Color Focus => ThemeColor(theme.Focus);
+        private Color Selected => ThemeColor(theme.Selected);
+
+        private static Color32 ThemeColor(uint rgb) => new Color32((byte)(rgb >> 16),
+            (byte)(rgb >> 8), (byte)rgb, 255);
+
         private static readonly (KeyCode key, int android)[] PilotKeys =
         {
             (KeyCode.UpArrow,19),(KeyCode.DownArrow,20),(KeyCode.LeftArrow,21),(KeyCode.RightArrow,22),
@@ -65,8 +70,10 @@ namespace Nova.TvPilot
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (FindObjectOfType<EventSystem>() == null)
                 new GameObject("Pilot EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
-            var config = Resources.Load<TextAsset>("Nova/classroom_tbtvtheme");
-            if (config == null || !TvThemeSettings.TryLoad(config.bytes, out theme))
+            var palettes = Resources.Load<TextAsset>("Nova/classroom_tbtvtheme");
+            var modes = Resources.Load<TextAsset>("Nova/classroom_tbtvmode");
+            if (!TvThemeSettings.TryLoad(palettes?.bytes, modes?.bytes, TvThemeSettings.ClassroomModeId,
+                preferredThemeId, out theme))
             {
                 theme = TvThemeSettings.Default;
                 Debug.LogWarning("NOVA TV pilot theme table missing or invalid; using safe defaults.");
@@ -357,7 +364,7 @@ namespace Nova.TvPilot
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             var root = canvas.GetComponent<RectTransform>();
-            Layer(root, "Backdrop", 0, 0, 1, 1).gameObject.AddComponent<Image>().color = new Color32(11, 22, 39, 255);
+            Layer(root, "Backdrop", 0, 0, 1, 1).gameObject.AddComponent<Image>().color = ThemeColor(theme.Backdrop);
             var inset = (1f - theme.TitleSafePercent / 100f) / 2f;
             var safe = Layer(root, "Title-safe region", inset, inset, 1f - inset, 1f - inset);
             joinPanel = Layer(safe, "Join", 0, .13f, 1, 1);
