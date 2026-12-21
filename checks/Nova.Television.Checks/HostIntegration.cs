@@ -116,6 +116,13 @@ internal static class HostIntegration
             TvScreenText.Stage(scoreA.frame) == "答对了 · 蓄力 1/3" &&
             scoreB.frame.Cue == StageCue.Miss && scoreB.frame.Charge == 0, "typed per-seat duel feedback");
 
+        var visuals = new DuelCueGate();
+        Check(visuals.Observe(resumedA.frame, ga, true) == StageCue.None &&
+            visuals.Observe(scoreA.frame, ga, true) == StageCue.Hit &&
+            visuals.Observe(scoreA.frame, ga, true) == StageCue.None &&
+            visuals.Observe(scoreA.frame, ga + 1, true) == StageCue.None,
+            "real reveal plays once; restoring it in a new connection does not replay");
+
         var round = first;
         for (var number = 2; number <= 4; number++)
         {

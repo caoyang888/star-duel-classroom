@@ -38,6 +38,29 @@ internal static class Program
             Expect(required.SequenceEqual(kept.Select(x => (string)x.Attribute("fullname"))
                 .OrderBy(x => x, StringComparer.Ordinal)));
         });
+        Case("duel flash plays only on a fresh live reveal, not on reconnect or duplicate snapshots", () =>
+        {
+            var gate = new DuelCueGate();
+            PlayerFrame Frame(string phase, long revision, string round = "q1", string seat = "s1") =>
+                new PlayerFrame(new WireSnapshot
+                {
+                    Phase = phase, Revision = revision, RoomId = "r1", SeatId = seat, RoundId = round,
+                    Stage = new WireStage { Charge = 0, Streak = 3, Cue = "ultimate" }
+                });
+            var open = Frame("question-open", 10);
+            var revealed = Frame("reveal", 11);
+            Expect(gate.Observe(open, 1, true) == StageCue.None);
+            Expect(gate.Observe(revealed, 1, true) == StageCue.Ultimate);
+            Expect(gate.Observe(revealed, 1, true) == StageCue.None);
+            Expect(gate.Observe(open, 1, true) == StageCue.None);
+            Expect(gate.Observe(Frame("reveal", 12), 1, true) == StageCue.None);
+            Expect(gate.Observe(revealed, 2, false) == StageCue.None);
+            Expect(gate.Observe(Frame("reveal", 12), 2, true) == StageCue.None);
+            Expect(gate.Observe(Frame("question-open", 13, "q2"), 2, true) == StageCue.None);
+            Expect(gate.Observe(Frame("reveal", 14, "q2", "s2"), 2, true) == StageCue.None);
+            Expect(gate.Observe(Frame("question-open", 15, "q3", "s2"), 2, true) == StageCue.None);
+            Expect(gate.Observe(Frame("reveal", 16, "q3", "s2"), 2, true) == StageCue.Ultimate);
+        });
         Case("two Luban palettes for the same mode and an unknown override falls back", () =>
         {
             var palettes = Exported("theme");
