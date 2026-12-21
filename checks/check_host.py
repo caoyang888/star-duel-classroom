@@ -68,13 +68,15 @@ def exercise(player, admin, admin_token):
     print("PASS: two HTTP seats joined, readied, answered, retried, revealed and read their own scores")
 
 
-def main(run=exercise):
+def main(run=exercise, prepare=None):
     admin_token = secrets.token_hex(32)
     player, admin = ports()
     with tempfile.TemporaryDirectory() as directory:
         lesson = Path(directory) / "synthetic.lesson.host.json"
-        subprocess.run([sys.executable, "-B", str(ROOT / "tools/import-teacher-lesson.py"),
+        if prepare is None:
+            prepare = lambda lesson: subprocess.run([sys.executable, "-B", str(ROOT / "tools/import-teacher-lesson.py"),
                         str(ROOT / "checks/fixtures/lessons/synthetic-teacher-export.json"), "--out", str(lesson)], check=True)
+        prepare(lesson)
         env = {**os.environ, "NOVA_ADMIN_TOKEN": admin_token, "NOVA_PLAYER_BIND": "127.0.0.1",
                "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
         with (Path(directory) / "host.log").open("w+") as log:

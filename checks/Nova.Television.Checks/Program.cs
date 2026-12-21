@@ -7,8 +7,9 @@ internal static class Program
     private static int count;
     private static readonly string[] Choices = { "A", "B", "C", "D" };
 
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length > 0) { HostIntegration.Run(args).GetAwaiter().GetResult(); return; }
         Case("Android row digits, keypad, arrows, confirm and back", () =>
         {
             var keys = new RemoteKeys();
