@@ -12,6 +12,25 @@ internal sealed class LocalRoom
     private readonly Lesson lesson;
     private QuizRound round;
     private long deadline;
+    private long revision;
+    private TaskCompletionSource changed = NewSignal();
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Called only under gate. All listeners wake, but each projects its own seat.
+    private void Advance()
+    {
+        var previous = changed;
+        changed = NewSignal();
+        revision++;
+        previous.TrySetResult();
+    }
+
+    private void RevealIfDue(long now, bool early = false)
+    {
+        if (round is { Revealed: false } && round.TryReveal(now, early))
+            Advance();
+    }
 
     internal string RoomId { get; } = Guid.NewGuid().ToString("N");
     internal string Code { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
@@ -33,6 +52,7 @@ internal sealed class LocalRoom
             var id = $"s{credentials.Count + 1}";
             var credential = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             credentials.Add(credential, new Seat(id));
+            Advance();
             return new { protocolVersion = 1, roomId = RoomId, seatId = id, credential };
         }
     }
@@ -43,7 +63,11 @@ internal sealed class LocalRoom
         {
             var seat = SeatFor(token);
             if (round != null) throw RoomError.Conflict("room-already-started");
-            seat.Ready = ready;
+            if (seat.Ready != ready)
+            {
+                seat.Ready = ready;
+                Advance();
+            }
             return new { seatId = seat.Id, ready };
         }
     }
@@ -60,6 +84,7 @@ internal sealed class LocalRoom
             var now = clock.ElapsedMilliseconds;
             deadline = now + seconds * 1000L;
             round = q.CreateRound(credentials.Values.Select(s => s.Id), now, seconds * 1000L);
+            Advance();
             return new { roundId = round.Id, remainingMs = deadline - now };
         }
     }
@@ -73,7 +98,14 @@ internal sealed class LocalRoom
             if (string.IsNullOrWhiteSpace(command.RequestId) || command.RequestId.Length > 80 ||
                 command.ChoiceIds == null || command.ChoiceIds.Length > 4)
                 throw RoomError.BadRequest("invalid-submission");
-            var receipt = round.Submit(command.RoundId, seat.Id, command.RequestId, command.ChoiceIds, clock.ElapsedMilliseconds);
+            var now = clock.ElapsedMilliseconds;
+            RevealIfDue(now);
+            var receipt = round.Submit(command.RoundId, seat.Id, command.RequestId, command.ChoiceIds, now);
+            if (receipt == QuizRound.Receipt.Accepted)
+            {
+                seat.Submitted = true;
+                Advance();
+            }
             return new { receipt = receipt.ToString() };
         }
     }
@@ -83,26 +115,32 @@ internal sealed class LocalRoom
         lock (gate)
         {
             if (round == null) throw RoomError.Conflict("question-not-open");
-            round.TryReveal(clock.ElapsedMilliseconds, hostEndsEarly: true);
+            RevealIfDue(clock.ElapsedMilliseconds, early: true);
             return new { roundId = round.Id, revealed = true };
         }
     }
 
-    internal object Snapshot(string token)
+    internal object Snapshot(string token) => Observe(token, after: -1).Snapshot;
+
+    // Capture state and the current wake-up signal atomically to avoid a lost notification.
+    internal RoomObservation Observe(string token, long after)
     {
         lock (gate)
         {
             var seat = SeatFor(token);
             var now = clock.ElapsedMilliseconds;
-            round?.TryReveal(now);
+            RevealIfDue(now);
+            var remaining = round is { Revealed: false } ? Math.Max(0, deadline - now) : 0;
+            if (after == revision)
+                return new(revision, null, changed.Task, remaining);
             // Explicit role projection: never serialize the imported Lesson or other seats' data.
             string phase = round == null ? "lobby" : round.Revealed ? "reveal" : "question-open";
             int? score = round?.Revealed == true ? round.GetFinalScores()[seat.Id] : null;
-            return new {
-                protocolVersion = 1, roomId = RoomId, seatId = seat.Id, seat.Ready, phase,
-                roundId = round?.Id, remainingMs = round == null || round.Revealed ? 0 : Math.Max(0, deadline - now),
-                question = round?.GetQuestion(), score
+            var snapshot = new {
+                protocolVersion = 1, roomId = RoomId, revision, seatId = seat.Id, seat.Ready, seat.Submitted, phase,
+                roundId = round?.Id, remainingMs = remaining, question = round?.GetQuestion(), score
             };
+            return new(revision, snapshot, changed.Task, remaining);
         }
     }
 
@@ -117,9 +155,11 @@ internal sealed class LocalRoom
     {
         internal string Id { get; } = id;
         internal bool Ready { get; set; }
+        internal bool Submitted { get; set; }
     }
 }
 
+internal sealed record RoomObservation(long Revision, object Snapshot, Task Changed, long RemainingMs);
 internal sealed record Submission(string RoundId, string RequestId, string[] ChoiceIds);
 internal sealed record JoinRequest(string Code);
 internal sealed record ReadyRequest(bool Ready);

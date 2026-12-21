@@ -68,7 +68,7 @@ def exercise(player, admin, admin_token):
     print("PASS: two HTTP seats joined, readied, answered, retried, revealed and read their own scores")
 
 
-def main():
+def main(run=exercise):
     admin_token = secrets.token_hex(32)
     player, admin = ports()
     with tempfile.TemporaryDirectory() as directory:
@@ -92,7 +92,7 @@ def main():
                         time.sleep(.1)
                 else:
                     raise RuntimeError("Host was not ready after ten seconds")
-                exercise(player, admin, admin_token)
+                run(player, admin, admin_token)
             except Exception:
                 log.seek(0)
                 print(log.read(), file=sys.stderr)

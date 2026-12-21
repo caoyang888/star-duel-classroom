@@ -56,6 +56,14 @@ app.Use(async (ctx, next) =>
     }
 });
 
+app.UseWebSockets(new WebSocketOptions
+{
+    KeepAliveInterval = TimeSpan.FromSeconds(15),
+    KeepAliveTimeout = TimeSpan.FromSeconds(10)
+});
+var streams = new RoomStreams(local);
+app.MapGet("/v1/events", async (HttpContext ctx) => await streams.Run(ctx, AdminHeader(ctx)));
+
 app.MapGet("/health", () => new { protocolVersion = 1, status = "ok" });
 app.MapGet("/admin/room", () => new { local.RoomId, joinCode = local.Code });
 app.MapPost("/admin/open", (OpenRequest input) => local.OpenFirst(input.Seconds));
