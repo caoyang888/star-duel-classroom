@@ -95,6 +95,8 @@ def check(output=None):
             assert replacement["seatId"] != stale["seatId"]
             http(player, "/v1/seat", method="DELETE", token=replacement["credential"])
             http(player, "/v1/snapshot", token=replacement["credential"], expected=401)
+            third = http(player, "/v1/join", method="POST", body={"code": code})
+            http(player, "/v1/ready", method="PUT", token=third["credential"], body={"ready": True})
             say("open 3", "时长必须")
             say("open 30", "答题中")
             say("remove " + seats[0]["seatId"], "不能再移除")
@@ -108,8 +110,16 @@ def check(output=None):
                 assert http(player, "/v1/submit", method="POST", token=token, body={
                     "roundId": frame["roundId"], "requestId": "test", "choiceIds": [choice]})["receipt"] == "Accepted"
             say("reveal", "已揭晓")
+            until("本题统计 | 答对 1 | 答错 1 | 未答 1")
             assert [http(player, "/v1/snapshot", token=s["credential"])["score"] for s in seats] == [10, 0]
             assert "第 2/4 题" in say("next 30", "答题中")
+            for number in range(2, 5):
+                if number > 2:
+                    assert f"第 {number}/4 题" in say("next 30", "答题中")
+                say("reveal", "已揭晓")
+                until("本题统计 | 答对 0 | 答错 0 | 未答 3")
+            say("next 30", "已结算")
+            until(f'本场成绩：{seats[0]["seatId"]} 10 分 · {seats[1]["seatId"]} 0 分 · {third["seatId"]} 0 分')
             with connect(f"ws://127.0.0.1:{player}/v1/events", subprotocols=["nova.v1"],
                          additional_headers={"Authorization": "Bearer " + seats[0]["credential"]},
                          open_timeout=3, close_timeout=2) as ws:

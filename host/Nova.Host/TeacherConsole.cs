@@ -100,6 +100,11 @@ internal static class TeacherConsole
         if (status.LobbySeats.Count > 0)
             Console.WriteLine("候场座位：" + string.Join(" · ", status.LobbySeats.Select(
                 seat => $"{seat.Id}（{(seat.Ready ? "已就绪" : "未就绪")}）")));
+        if (status.QuestionSummary is { } summary)
+            Console.WriteLine($"本题统计 | 答对 {summary.Correct} | 答错 {summary.Wrong} | 未答 {summary.Unanswered}");
+        if (status.FinalScores.Count > 0)
+            Console.WriteLine("本场成绩：" + string.Join(" · ", status.FinalScores.Select(
+                seat => $"{seat.Id} {seat.Score} 分")));
     }
 
     private static void Help() => Console.WriteLine(

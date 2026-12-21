@@ -217,11 +217,19 @@ internal sealed class LocalRoom
         lock (gate)
         {
             RevealIfDue(clock.ElapsedMilliseconds);
+            int submitted = credentials.Values.Count(s => s.Submitted);
+            bool showingReview = round?.Revealed == true && !finished;
+            var correct = showingReview ? round.GetFinalScores().Values.Count(points => points > 0) : 0;
             return new TeacherRoomStatus(round?.Id, questionIndex + 1, lesson.Questions.Length,
                 finished ? "results" : round == null ? "lobby" : round.Revealed ? "reveal" : "question-open",
-                credentials.Count, credentials.Values.Count(s => s.Ready), credentials.Values.Count(s => s.Submitted),
+                credentials.Count, credentials.Values.Count(s => s.Ready), submitted,
                 round == null ? credentials.Values.Select(s => new TeacherSeatStatus(s.Id, s.Ready)).ToArray()
-                    : Array.Empty<TeacherSeatStatus>());
+                    : Array.Empty<TeacherSeatStatus>(),
+                showingReview ? new TeacherQuestionSummary(correct, submitted - correct, credentials.Count - submitted)
+                    : null,
+                finished ? credentials.Values.Select(s => new TeacherSeatResult(s.Id, s.TotalScore))
+                    .OrderByDescending(s => s.Score).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray()
+                    : Array.Empty<TeacherSeatResult>());
         }
     }
 
@@ -274,8 +282,11 @@ internal sealed class LocalRoom
 }
 
 internal sealed record TeacherSeatStatus(string Id, bool Ready);
+internal sealed record TeacherQuestionSummary(int Correct, int Wrong, int Unanswered);
+internal sealed record TeacherSeatResult(string Id, int Score);
 internal sealed record TeacherRoomStatus(string RoundId, int Number, int Count, string Phase, int Seats, int Ready,
-    int Submitted, IReadOnlyList<TeacherSeatStatus> LobbySeats);
+    int Submitted, IReadOnlyList<TeacherSeatStatus> LobbySeats, TeacherQuestionSummary QuestionSummary,
+    IReadOnlyList<TeacherSeatResult> FinalScores);
 internal sealed record RoomObservation(long Revision, object Snapshot, Task Changed, long RemainingMs);
 internal sealed record Submission(string RoundId, string RequestId, string[] ChoiceIds);
 internal sealed record JoinRequest(string Code);
