@@ -80,9 +80,10 @@ def main(run=exercise, prepare=None):
         env = {**os.environ, "NOVA_ADMIN_TOKEN": admin_token, "NOVA_PLAYER_BIND": "127.0.0.1",
                "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
         with (Path(directory) / "host.log").open("w+") as log:
-            host = subprocess.Popen([os.environ.get("DOTNET", "dotnet"), "run", "--no-build", "--configuration", "Release",
-                                     "--project", "host/Nova.Host", "--", str(lesson)], cwd=ROOT, env=env,
-                                    stdout=log, stderr=subprocess.STDOUT)
+            # Packaging can disable/delete the native apphost; use the same managed DLL as the Windows bundle.
+            assembly = ROOT / "host/Nova.Host/bin/Release/net10.0/Nova.Host.dll"
+            host = subprocess.Popen([os.environ.get("DOTNET", "dotnet"), str(assembly), str(lesson)],
+                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             try:
                 for _ in range(100):
                     if host.poll() is not None:

@@ -17,6 +17,7 @@ internal sealed class LocalRoom
     private bool finished;
     private long deadline;
     private long revision;
+    private long nextSeatNumber;
     private TaskCompletionSource changed = NewSignal();
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,12 +75,40 @@ internal sealed class LocalRoom
                 throw RoomError.Unauthorized();
             if (round != null) throw RoomError.Conflict("room-already-started");
             if (credentials.Count >= rules.MaxSeats) throw RoomError.Conflict("room-full");
-            var id = $"s{credentials.Count + 1}";
+            var id = $"s{++nextSeatNumber}";
             var credential = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             credentials.Add(credential, new Seat(id));
             Advance();
             return new { protocolVersion = 1, roomId = RoomId, seatId = id, credential };
         }
+    }
+
+    internal object LeaveLobby(string token)
+    {
+        lock (gate)
+        {
+            var seat = SeatFor(token);
+            RemoveLobbySeat(token);
+            return new { seatId = seat.Id, left = true };
+        }
+    }
+
+    internal void RemoveLobbySeatById(string seatId)
+    {
+        lock (gate)
+        {
+            if (round != null) throw RoomError.Conflict("room-already-started");
+            var entry = credentials.FirstOrDefault(x => string.Equals(x.Value.Id, seatId, StringComparison.Ordinal));
+            if (entry.Key == null) throw new RoomError(404, "seat-not-found");
+            RemoveLobbySeat(entry.Key);
+        }
+    }
+
+    private void RemoveLobbySeat(string credential)
+    {
+        if (round != null) throw RoomError.Conflict("room-already-started");
+        credentials.Remove(credential);
+        Advance();
     }
 
     internal object SetReady(string token, bool ready)
@@ -190,7 +219,9 @@ internal sealed class LocalRoom
             RevealIfDue(clock.ElapsedMilliseconds);
             return new TeacherRoomStatus(round?.Id, questionIndex + 1, lesson.Questions.Length,
                 finished ? "results" : round == null ? "lobby" : round.Revealed ? "reveal" : "question-open",
-                credentials.Count, credentials.Values.Count(s => s.Ready), credentials.Values.Count(s => s.Submitted));
+                credentials.Count, credentials.Values.Count(s => s.Ready), credentials.Values.Count(s => s.Submitted),
+                round == null ? credentials.Values.Select(s => new TeacherSeatStatus(s.Id, s.Ready)).ToArray()
+                    : Array.Empty<TeacherSeatStatus>());
         }
     }
 
@@ -241,7 +272,9 @@ internal sealed class LocalRoom
     }
 }
 
-internal sealed record TeacherRoomStatus(string RoundId, int Number, int Count, string Phase, int Seats, int Ready, int Submitted);
+internal sealed record TeacherSeatStatus(string Id, bool Ready);
+internal sealed record TeacherRoomStatus(string RoundId, int Number, int Count, string Phase, int Seats, int Ready,
+    int Submitted, IReadOnlyList<TeacherSeatStatus> LobbySeats);
 internal sealed record RoomObservation(long Revision, object Snapshot, Task Changed, long RemainingMs);
 internal sealed record Submission(string RoundId, string RequestId, string[] ChoiceIds);
 internal sealed record JoinRequest(string Code);

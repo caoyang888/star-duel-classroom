@@ -9,6 +9,7 @@ import tempfile
 from threading import Thread
 from zipfile import ZipFile
 
+from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
 from check_host import ROOT, http, ports
@@ -64,8 +65,30 @@ def check():
             for seat in seats:
                 http(player, "/v1/ready", method="PUT", token=seat["credential"], body={"ready": True})
             assert "就绪 2" in say("status", "座位 2")
+            stale = http(player, "/v1/join", method="POST", body={"code": code})
+            say("open 30", "所有座位都已就绪")
+            say("status", f'{stale["seatId"]}（未就绪）')
+            http(player, "/v1/seat", method="DELETE", expected=401)
+            with connect(f"ws://127.0.0.1:{player}/v1/events", subprotocols=["nova.v1"],
+                         additional_headers={"Authorization": "Bearer " + stale["credential"]},
+                         open_timeout=3, close_timeout=2) as stale_ws:
+                assert stale_ws.recv(timeout=2)
+                say("remove " + stale["seatId"], "已移除候场座位")
+                try:
+                    stale_ws.recv(timeout=2)
+                    raise AssertionError("Revoked lobby seat still receives snapshots")
+                except ConnectionClosed:
+                    pass
+            http(player, "/v1/snapshot", token=stale["credential"], expected=401)
+            say("remove " + stale["seatId"], "找不到")
+            replacement = http(player, "/v1/join", method="POST", body={"code": code})
+            assert replacement["seatId"] != stale["seatId"]
+            http(player, "/v1/seat", method="DELETE", token=replacement["credential"])
+            http(player, "/v1/snapshot", token=replacement["credential"], expected=401)
             say("open 3", "时长必须")
             say("open 30", "答题中")
+            say("remove " + seats[0]["seatId"], "不能再移除")
+            http(player, "/v1/seat", method="DELETE", token=seats[0]["credential"], expected=409)
             say("next 30", "尚未揭晓")
             for seat, answer in zip(seats, ("对", "错")):
                 token = seat["credential"]
@@ -87,7 +110,7 @@ def check():
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=3)
-        print("PASS extracted teacher bundle: two seats, operator controls, score isolation and bounded shutdown")
+        print("PASS extracted teacher bundle: lobby cleanup, active-seat preservation, operator controls, score isolation and bounded shutdown")
 
 
 if __name__ == "__main__":

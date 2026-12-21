@@ -48,6 +48,12 @@ namespace Nova.Television
             return new TvSeat(join.RoomId, join.SeatId, join.Credential);
         }
 
+        public async Task LeaveLobbyAsync(TvSeat seat, CancellationToken stop)
+        {
+            using var ignored = await SendAsync(HttpMethod.Delete, "v1/seat", seat, null, JsonLimit,
+                "application/json", stop).ConfigureAwait(false);
+        }
+
         public async Task SetReadyAsync(TvSeat seat, bool ready, CancellationToken stop)
         {
             using var ignored = await SendAsync(HttpMethod.Put, "v1/ready", seat, WireJson.Write(new WireReady { Ready = ready }),

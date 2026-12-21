@@ -30,6 +30,11 @@ internal static class TeacherConsole
                 {
                     case "help" when command.Length == 1: Help(); break;
                     case "status" when command.Length == 1: Status(room); break;
+                    case "remove" when command.Length == 2:
+                        room.RemoveLobbySeatById(command[1]);
+                        Console.WriteLine($"已移除候场座位 {command[1]}。");
+                        Status(room);
+                        break;
                     case "quit" when command.Length == 1:
                         Console.WriteLine("课堂已关闭。");
                         return;
@@ -52,10 +57,17 @@ internal static class TeacherConsole
             }
             catch (RoomError e)
             {
+                if (command[0].Equals("remove", StringComparison.OrdinalIgnoreCase) &&
+                    e.Message == "room-already-started")
+                {
+                    Console.WriteLine("课堂已开题，不能再移除座位。");
+                    continue;
+                }
                 Console.WriteLine(e.Message switch
                 {
                     "invalid-duration" => "时长必须是 5 至 180 秒。",
                     "at-least-two-ready-seats-required" => $"至少要有 {room.MinSeats} 位玩家加入，并且所有座位都已就绪。",
+                    "seat-not-found" => "找不到这个候场座位。输入 status 查看座位编号。",
                     "room-already-started" => "课堂已经开始。要切到下一题，请先揭晓再用 next。",
                     "reveal-current-round-first" => "本题尚未揭晓。可等待截止，或用 reveal 提前揭晓。",
                     "question-not-open" => "还没开题，请先用 open。",
@@ -85,8 +97,11 @@ internal static class TeacherConsole
             _ => "已结算"
         };
         Console.WriteLine($"{phase} | 第 {status.Number}/{status.Count} 题 | 座位 {status.Seats} | 就绪 {status.Ready} | 已交卷 {status.Submitted}");
+        if (status.LobbySeats.Count > 0)
+            Console.WriteLine("候场座位：" + string.Join(" · ", status.LobbySeats.Select(
+                seat => $"{seat.Id}（{(seat.Ready ? "已就绪" : "未就绪")}）")));
     }
 
     private static void Help() => Console.WriteLine(
-        "命令：status 查看 · open [秒] 开首题 · reveal 揭晓 · next [秒] 下一题/末题后结算 · quit 关闭。");
+        "命令：status 查看 · remove <座位> 移除候场座位 · open [秒] 开首题 · reveal 揭晓 · next [秒] 下一题/末题后结算 · quit 关闭。");
 }

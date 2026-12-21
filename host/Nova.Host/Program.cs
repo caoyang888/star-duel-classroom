@@ -100,6 +100,7 @@ app.MapPost("/admin/open", (OpenRequest input) => local.OpenFirst(input.Seconds)
 app.MapPost("/admin/reveal", () => local.Reveal());
 app.MapPost("/admin/next", (NextRequest input) => local.AdvanceLesson(input));
 app.MapPost("/v1/join", (JoinRequest input) => local.Join(input.Code));
+app.MapDelete("/v1/seat", (HttpContext ctx) => local.LeaveLobby(AdminHeader(ctx)));
 app.MapPut("/v1/ready", (HttpContext ctx, ReadyRequest input) => local.SetReady(AdminHeader(ctx), input.Ready));
 app.MapGet("/v1/snapshot", (HttpContext ctx) => local.Snapshot(AdminHeader(ctx)));
 app.MapGet("/v1/images/{id}", (HttpContext ctx, string id) =>

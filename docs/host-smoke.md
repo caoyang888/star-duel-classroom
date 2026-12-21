@@ -21,7 +21,7 @@ python3 -B checks/check_host_lesson.py
 
 - 玩家监听默认 `127.0.0.1:48110`；若是明确的可信内网示范，可以用 `NOVA_PLAYER_BIND` 指定单个局域网 NIC 的 IP，不允许通配地址。
 - 老师管理固定回环地址，默认端口 48111，并要求 `Authorization: Bearer` 头里的进程级 64 字符十六进制随机字符串（32 随机字节）；玩家只持自己的凭据。不能暴露给互联网或不可信网段。原始主机课包、管理员令牌和座位凭据不得提交或打入电视包。
-- 健康检查 `GET /health`，玩家 `POST /v1/join`、`PUT /v1/ready`、`GET /v1/snapshot`、`POST /v1/submit`。老师 `GET /admin/room` 读房间码、`POST /admin/open` 开题、`POST /admin/reveal` 提前揭晓；到时由推送或取快照触发自动揭晓。
+- 健康检查 `GET /health`，玩家 `POST /v1/join`、`PUT /v1/ready`、`DELETE /v1/seat`（仅开题前退出自己的座位）、`GET /v1/snapshot`、`POST /v1/submit`。老师 `GET /admin/room` 读房间码、`POST /admin/open` 开题、`POST /admin/reveal` 提前揭晓；到时由推送或取快照触发自动揭晓。
 - 教师用 `POST /admin/next` 发送 `{"afterRoundId":"当前已揭晓的轮次ID","seconds":30}` 进入下一题；末题之后同一操作进入 `results`。必须匹配当前轮次，不接受未揭晓时跳题或旧命令重复跳题。每题首次揭晓才累计积分；快照中的 `score` 是本轮分数（揭晓前为空），`totalScore` 为本座位已经结算的累计分。课末快照不再带题面与题图。进程重启不保留成绩。
 - 有题图的快照提供 `imageId`，通过 `GET /v1/images/{id}` 用席位 Bearer 凭据取得 PNG。只允许读取当前可见题目的图片，不能提前获取后续题图；不发送教师课包，也不将大图塞进 WebSocket 快照。主机检查 PNG 头部尺寸、大小和内容 ID；原始课包仍应先经过导入工具。
 - 玩家推送 `GET /v1/events`：WebSocket 子协议 `nova.v1`，用席位 Bearer 凭据认证。当前为原生客户端通道，拒绝浏览器 Origin；不支持的子协议返回 400 和 `unsupported-protocol-use-nova.v1`。

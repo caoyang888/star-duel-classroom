@@ -37,6 +37,11 @@ internal sealed class RoomStreams(LocalRoom room, CancellationToken shuttingDown
             {
                 await WriteSnapshots(socket, credential, observation, stop.Token);
             }
+            catch (RoomError error) when (error.Status == 401)
+            {
+                // A deliberate lobby withdrawal invalidates the bearer; do not write HTTP to an upgraded socket.
+                socket.Abort();
+            }
             catch (Exception error) when (error is OperationCanceledException or WebSocketException)
             {
                 // Cancellation and transport loss are normal; the seat stays in the room.

@@ -12,6 +12,7 @@ namespace Nova.Television
     public interface IPlayerLink
     {
         Task<TvSeat> JoinAsync(string code, CancellationToken stop);
+        Task LeaveLobbyAsync(TvSeat seat, CancellationToken stop);
         Task SetReadyAsync(TvSeat seat, bool ready, CancellationToken stop);
         Task<PlayerFrame> SnapshotAsync(TvSeat seat, CancellationToken stop);
         Task<SubmitReceipt> SubmitAsync(TvSeat seat, BallotCommand ballot, CancellationToken stop);
@@ -79,7 +80,18 @@ namespace Nova.Television
             finally
             {
                 if (leave.IsCancellationRequested)
+                {
+                    // The same cancellation closed this session's socket, so use a short, separate HTTP budget.
+                    // In-progress seats stay reserved for reconnect even if the UI is stale.
+                    if (seat != null && (frame == null || frame.Snapshot.Phase == RoomPhase.Lobby))
+                    {
+                        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+                        try { await link.LeaveLobbyAsync(seat, timeout.Token).ConfigureAwait(false); }
+                        catch (Exception e) when (NetworkFailure(e) || e is SerializationException)
+                        { /* Offline/older hosts cannot release here; a teacher can remove a stale lobby seat. */ }
+                    }
                     lock (gate) { session.End(); frame = null; problem = ConnectionProblem.None; }
+                }
             }
         }
 

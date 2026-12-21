@@ -35,6 +35,14 @@ internal static class HostIntegration
         using var bw = await host.OpenEventsAsync(b, ct);
         await State(sa, ga, aw, RoomPhase.Lobby, 0, ct);
         await State(sb, gb, bw, RoomPhase.Lobby, 0, ct);
+        using (var leaveLobby = new CancellationTokenSource())
+        {
+            var abandoned = new ClassroomConnection(host);
+            var completion = abandoned.RunAsync(code.Code, leaveLobby.Token);
+            await Until(() => abandoned.View.Frame?.Snapshot.Phase == RoomPhase.Lobby, ct);
+            leaveLobby.Cancel();
+            await completion;
+        }
         await host.SetReadyAsync(a, true, ct);
         await host.SetReadyAsync(b, true, ct);
         var first = await Admin<AdminRound>(admin, "open", "{\"seconds\":45}", ct);
@@ -191,6 +199,7 @@ internal static class HostIntegration
         internal bool ReusedExactly { get; private set; }
 
         public Task<TvSeat> JoinAsync(string code, CancellationToken ct) => wire.JoinAsync(code, ct);
+        public Task LeaveLobbyAsync(TvSeat seat, CancellationToken ct) => wire.LeaveLobbyAsync(seat, ct);
         public Task SetReadyAsync(TvSeat seat, bool ready, CancellationToken ct) => wire.SetReadyAsync(seat, ready, ct);
         public Task<PlayerFrame> SnapshotAsync(TvSeat seat, CancellationToken ct) => wire.SnapshotAsync(seat, ct);
         public async Task<IPlayerEvents> OpenEventsAsync(TvSeat seat, CancellationToken ct)
