@@ -1,0 +1,59 @@
+name: NOVA Windows Teacher Host
+
+on:
+  push:
+    branches: [rewrite/tuanjie-nova]
+    paths:
+      - 'host/**'
+      - 'Config/Generated/Host/**'
+      - 'Config/Generated/HostCode/**'
+      - 'UnityProject/Assets/Nova/Runtime/Rules/**'
+      - 'UnityProject/Assets/Nova/Runtime/Television/LanDiscovery.cs'
+      - 'checks/check_host.py'
+      - 'checks/check_teacher_host_bundle.py'
+      - 'checks/fixtures/lessons/**'
+      - 'checks/requirements-events.txt'
+      - 'tools/import-teacher-lesson.py'
+      - 'tools/package-teacher-host.py'
+      - 'tools/requirements-assets.txt'
+      - 'docs/teacher-host.md'
+      - 'global.json'
+      - '.github/workflows/nova-windows-host.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-windows-host-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-windows:
+    # Do not consume the owner's private repository Actions budget if visibility changes.
+    if: ${{ github.event.repository.private == false }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/requirements-assets.txt -r checks/requirements-events.txt
+      - name: Rehearse a classroom using the unpacked Windows launcher
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifacts | Out-Null
+          python -B checks/check_teacher_host_bundle.py --bundle artifacts/Nova-Teacher-Host.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash artifacts/Nova-Teacher-Host.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nova-windows-teacher-host
+          path: artifacts/Nova-Teacher-Host.zip
+          if-no-files-found: error
+          retention-days: 5

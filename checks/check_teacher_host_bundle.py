@@ -1,4 +1,5 @@
 """Verify the produced archive and play a room through the actual teacher console."""
+import argparse
 import os
 from pathlib import Path
 from queue import Queue
@@ -15,11 +16,11 @@ from websockets.sync.client import connect
 from check_host import ROOT, http, ports
 
 
-def check():
+def check(output=None):
     dotnet = os.getenv("DOTNET", "dotnet")
     with tempfile.TemporaryDirectory(prefix="NOVA 教师试点 ") as work:
         work = Path(work)
-        bundle = work / "Nova Teacher.zip"
+        bundle = output.resolve() if output is not None else work / "Nova Teacher.zip"
         subprocess.run([sys.executable, "-B", ROOT / "tools/package-teacher-host.py", bundle], check=True)
         dest = work / "解压主机"
         with ZipFile(bundle) as archive:
@@ -34,11 +35,20 @@ def check():
         player, admin = ports()
         env = {**os.environ, "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
         env.pop("NOVA_ADMIN_TOKEN", None)
-        command = [dotnet, str(dest / "Nova.Host.dll"), "--teacher", str(lesson)]
-        refused = subprocess.run([*command, "0.0.0.0"], cwd=work, env=env, capture_output=True, timeout=8)
-        assert refused.returncode == 64
+        if os.name == "nt":
+            launcher = os.environ.get("COMSPEC", "cmd.exe")
+            env["PATH"] = str(Path(dotnet).resolve().parent) + os.pathsep + env["PATH"] if Path(dotnet).is_file() else env["PATH"]
+            command = [launcher, "/d", "/v:off", "/c", "Start-Nova.cmd", str(lesson)]
+            launch_dir = dest
+            help_run = subprocess.run(command[:-1], cwd=launch_dir, env=env, capture_output=True, timeout=8)
+            assert help_run.returncode == 64 and b"Usage: Start-Nova.cmd" in help_run.stdout
+        else:
+            command = [dotnet, str(dest / "Nova.Host.dll"), "--teacher", str(lesson)]
+            launch_dir = work
+        refused = subprocess.run([*command, "0.0.0.0"], cwd=launch_dir, env=env, capture_output=True, timeout=8)
+        assert refused.returncode == 64, refused
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, encoding="utf-8", cwd=work, env=env)
+                                text=True, encoding="utf-8", cwd=launch_dir, env=env)
         rows = Queue()
         Thread(target=lambda: [rows.put(line.rstrip()) for line in iter(proc.stdout.readline, "")], daemon=True).start()
 
@@ -114,4 +124,6 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, help="Keep the exact tested ZIP at this path.")
+    check(parser.parse_args().bundle)

@@ -15,6 +15,10 @@
 5. `open 30` 开第一题；`reveal` 提前揭晓（也可等截止）；`next 30` 开下一题，末题之后进入结算。默认每题 30 秒，允许 5–180 秒；默认时长、答对分数和座位区间由 [静态配置表](configuration.md) 提供。`quit` 关闭课堂。主机退出或重启不会保留该房间与成绩。
 6. 本包调试用默认走受控局域网明文，不用于公网或共享校园网发行。仅用合成样例做冒烟，不把真实课包、日志、密钥放入代码库。
 
+## Windows 自动验收包
+
+GitHub Actions 的 **NOVA Windows Teacher Host** 在 Windows runner 用含中文和空格的合成课包路径启动解压后的 `Start-Nova.cmd`，实测候场、开题、判分和退出，成功才上传该次参与测试的 ZIP。有成功运行时在该次运行的 Artifacts 查找 `nova-windows-teacher-host`，保存 5 天。这只验证 Windows 回环，不代表实际教室网络、防火墙或电视已经通过。
+
 ## 重新打包与验证
 
 仓库根目录运行 `python3 tools/package-teacher-host.py /existing/output/folder/nova-host.zip`。输出框架依赖包，不含运行时、许可证或课包；拒绝覆盖现有包。核心为可移植 IL，Windows `.cmd` 启动器须在 Windows 真正验证。云端通过的是从解压包启动同一主机、跑双端进房、手动开题/揭晓、读取各自的分数、推进题目和关停；不代表已验 Windows 防火墙或电视 APK。
