@@ -3,6 +3,7 @@
     <type fullname="Nova.Television.TvModeWire" preserve="all" />
     <type fullname="Nova.Television.TvThemeWire" preserve="all" />
     <type fullname="Nova.Television.WireChoice" preserve="all" />
+    <type fullname="Nova.Television.WireHostError" preserve="all" />
     <type fullname="Nova.Television.WireJoin" preserve="all" />
     <type fullname="Nova.Television.WireJoinRequest" preserve="all" />
     <type fullname="Nova.Television.WireQuestion" preserve="all" />

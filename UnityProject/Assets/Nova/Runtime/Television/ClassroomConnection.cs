@@ -25,7 +25,7 @@ namespace Nova.Television
         Task<PlayerFrame> ReadAsync(CancellationToken stop);
     }
 
-    public enum ConnectionProblem { None, JoinRejected, HostUnavailable, SeatExpired, Incompatible }
+    public enum ConnectionProblem { None, JoinRejected, HostUnavailable, SeatExpired, Incompatible, RoomFull, RoomStarted }
 
     public sealed class ClassroomView
     {
@@ -104,7 +104,7 @@ namespace Nova.Television
             catch (OperationCanceledException) when (leave.IsCancellationRequested) { return; }
             catch (HostStatusException e) when (e.StatusCode == HttpStatusCode.Unauthorized ||
                 e.StatusCode == HttpStatusCode.Conflict || e.StatusCode == HttpStatusCode.BadRequest)
-            { lock (gate) problem = ConnectionProblem.JoinRejected; return; }
+            { lock (gate) problem = e.JoinProblem; return; }
             catch (SerializationException) { lock (gate) problem = ConnectionProblem.Incompatible; return; }
             catch (Exception e) when (NetworkFailure(e))
             { lock (gate) problem = ConnectionProblem.HostUnavailable; return; }

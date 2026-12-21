@@ -85,3 +85,4 @@ if __name__ == "__main__":
     main(exercise, prepare)
     main(lambda *args: exercise(*args, mode="controller"), prepare)
     restart()
+    main(lambda *args: exercise(*args, mode="capacity"), prepare)

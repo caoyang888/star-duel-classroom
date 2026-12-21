@@ -113,6 +113,11 @@ namespace Nova.Television
         }
     }
 
+    [DataContract] internal sealed class WireHostError
+    {
+        [DataMember(Name = "error", IsRequired = true)] public string Error { get; set; }
+    }
+
     [DataContract] internal sealed class WireJoinRequest
     {
         [DataMember(Name = "code")] public string Code { get; set; }

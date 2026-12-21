@@ -55,6 +55,11 @@ internal static class HostIntegration
             Console.WriteLine("PASS actual host process replacement: expired original seat, joined new room");
             return;
         }
+        if (args[0] == "capacity")
+        {
+            await CapacityScenario(host, admin, code.Code, ct);
+            return;
+        }
         var a = await host.JoinAsync(code.Code, ct);
         var b = await host.JoinAsync(code.Code, ct);
         var sa = new TvSession();
@@ -160,6 +165,62 @@ internal static class HostIntegration
             }
         }
         Console.WriteLine("PASS two C# TV clients connected to NOVA host, recovered ballots, received classroom PNG and final scores");
+    }
+
+    private static async Task CapacityScenario(HostTransport host, HttpClient admin, string code, CancellationToken ct)
+    {
+        var seats = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => host.JoinAsync(code, ct)));
+        Check(seats.Select(seat => seat.SeatId).Distinct().Count() == 12, "unique seats at full capacity");
+        async Task ExpectJoinProblem(string roomCode, ConnectionProblem problem, string text)
+        {
+            var client = new ClassroomConnection(host);
+            await client.RunAsync(roomCode, ct);
+            Check(client.View.Frame == null && client.View.Problem == problem &&
+                TvScreenText.Status(client.View).Contains(text), "specific join error: " + problem);
+        }
+        await ExpectJoinProblem(code, ConnectionProblem.RoomFull, "座位已满");
+        await host.LeaveLobbyAsync(seats[11], ct);
+        seats[11] = await host.JoinAsync(code, ct);
+        var streams = new IPlayerEvents[seats.Length];
+        var reconnect = new IPlayerEvents[seats.Length];
+        try
+        {
+            await Task.WhenAll(seats.Select(async (seat, i) =>
+            {
+                streams[i] = await host.OpenEventsAsync(seat, ct);
+                var frame = await streams[i].ReadAsync(ct);
+                Check(frame.Snapshot.SeatId == seat.SeatId, "lobby seat isolation");
+                await host.SetReadyAsync(seat, true, ct);
+            }));
+            var round = await Admin<AdminRound>(admin, "open", "{\"seconds\":45}", ct);
+            await ExpectJoinProblem(code, ConnectionProblem.RoomStarted, "已经开始");
+            // Rejoin streams while their predecessors are still alive, as during real network loss.
+            await Task.WhenAll(seats.Select(async (seat, i) =>
+            {
+                var wire = reconnect[i] = await host.OpenEventsAsync(seat, ct);
+                var frame = await wire.ReadAsync(ct);
+                Check(frame.Snapshot.Phase == RoomPhase.QuestionOpen &&
+                    frame.Snapshot.SeatId == seat.SeatId && !frame.Score.HasValue, "open snapshot stays private");
+                var choices = frame.Snapshot.ChoiceIds;
+                var answer = Number(frame, i % 2 == 0 ? "对" : "错");
+                var ballot = new BallotCommand(round.Id, "capacity-" + i, new[] { choices[answer - RemoteKey.One] });
+                Check(await host.SubmitAsync(seat, ballot, ct) == SubmitReceipt.Accepted, "valid full-room submission");
+            }));
+            await Admin<AdminRound>(admin, "reveal", "{}", ct);
+            await Task.WhenAll(seats.Select(async (seat, i) =>
+            {
+                PlayerFrame frame;
+                do { frame = await reconnect[i].ReadAsync(ct); }
+                while (frame != null && frame.Snapshot.Phase != RoomPhase.Reveal);
+                Check(frame != null && frame.Snapshot.SeatId == seat.SeatId && frame.Score == (i % 2 == 0 ? 10 : 0),
+                    "full-room reveal returns correct private score");
+            }));
+        }
+        finally
+        {
+            foreach (var wire in reconnect.Concat(streams)) wire?.Dispose();
+        }
+        Console.WriteLine("PASS 12 real seats, full/started guidance, 24 overlapping streams and isolated scores");
     }
 
     private static async Task ControllerScenario(HostTransport host, HttpClient admin, string code, CancellationToken ct)

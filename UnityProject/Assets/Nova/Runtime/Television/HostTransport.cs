@@ -131,17 +131,44 @@ namespace Nova.Television
             }
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) throw new HostStatusException(response.StatusCode);
-            if (response.Content.Headers.ContentType?.MediaType != mediaType ||
-                response.Content.Headers.ContentLength > limit)
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = ConnectionProblem.JoinRejected;
+                if (path == "v1/join" && response.StatusCode == HttpStatusCode.Conflict)
+                    problem = await ReadJoinConflictAsync(response.Content, timeout.Token).ConfigureAwait(false);
+                throw new HostStatusException(response.StatusCode, problem);
+            }
+            return await ReadBodyAsync(response.Content, limit, mediaType, timeout.Token).ConfigureAwait(false);
+        }
+
+        private static async Task<ConnectionProblem> ReadJoinConflictAsync(HttpContent content, CancellationToken stop)
+        {
+            try
+            {
+                using var body = await ReadBodyAsync(content, 512, "application/json", stop).ConfigureAwait(false);
+                switch (WireJson.Read<WireHostError>(body).Error)
+                {
+                    case "room-full": return ConnectionProblem.RoomFull;
+                    case "room-already-started": return ConnectionProblem.RoomStarted;
+                }
+            }
+            catch (Exception e) when (e is SerializationException || e is InvalidDataException) { }
+            return ConnectionProblem.JoinRejected;
+        }
+
+        private static async Task<MemoryStream> ReadBodyAsync(HttpContent content, int limit, string mediaType,
+            CancellationToken stop)
+        {
+            if (content.Headers.ContentType?.MediaType != mediaType ||
+                content.Headers.ContentLength > limit)
                 throw new InvalidDataException("Unexpected host content type or length.");
-            using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            var buffer = new byte[8192];
+            using var stream = await content.ReadAsStreamAsync().ConfigureAwait(false);
+            var buffer = new byte[Math.Min(limit, 8192)];
             var result = new MemoryStream();
             try
             {
                 int size;
-                while ((size = await stream.ReadAsync(buffer, 0, buffer.Length, timeout.Token).ConfigureAwait(false)) != 0)
+                while ((size = await stream.ReadAsync(buffer, 0, buffer.Length, stop).ConfigureAwait(false)) != 0)
                 {
                     if (result.Length + size > limit) throw new InvalidDataException("Host response exceeded the limit.");
                     result.Write(buffer, 0, size);
@@ -158,7 +185,13 @@ namespace Nova.Television
     public sealed class HostStatusException : Exception
     {
         public HttpStatusCode StatusCode { get; }
-        internal HostStatusException(HttpStatusCode status) : base($"Host HTTP status {(int)status}.") { StatusCode = status; }
+        internal ConnectionProblem JoinProblem { get; }
+        internal HostStatusException(HttpStatusCode status, ConnectionProblem joinProblem = ConnectionProblem.JoinRejected)
+            : base($"Host HTTP status {(int)status}.")
+        {
+            StatusCode = status;
+            JoinProblem = joinProblem;
+        }
     }
 
     public sealed class PlayerEventStream : IPlayerEvents
