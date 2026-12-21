@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 if (args is ["--list-network"]) return TeacherConsole.ListNetwork();
+if (args.Length > 0 && args[0] == "--pilot-seat") return await PilotSeat.RunAsync(args);
 
 var teacher = args.Length > 0 && args[0] == "--teacher";
 var discover = teacher && args.Length >= 3 && args[^1] == "--discover";

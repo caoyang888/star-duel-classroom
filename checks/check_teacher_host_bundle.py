@@ -90,6 +90,17 @@ def check(output=None):
             http(player, "/admin/room", expected=404)
             http(admin, "/admin/room", expected=401)
             say("open 20", "所有座位都已就绪")
+            pilot = [*(command[:-1] if os.name == "nt" else command[:2]), "--pilot-seat"]
+            def join_pilot(port, room_code):
+                return subprocess.run([*pilot, "127.0.0.1", str(port), room_code],
+                                      cwd=launch_dir, env=env, capture_output=True,
+                                      encoding="utf-8", timeout=18)
+            wrong = "F" * 12 if code == "0" * 12 else "0" * 12
+            wrong_code = join_pilot(player, wrong)
+            assert wrong_code.returncode == 69 and "未加入试点席" in wrong_code.stderr, wrong_code
+            wrong_port = join_pilot(admin, code)
+            assert wrong_port.returncode == 69 and "未确认就绪" in wrong_port.stderr, wrong_port
+            say("status", "座位 0")
             seats = [http(player, "/v1/join", method="POST", body={"code": code}) for _ in range(2)]
             for seat in seats:
                 http(player, "/v1/ready", method="PUT", token=seat["credential"], body={"ready": True})
@@ -114,8 +125,13 @@ def check(output=None):
             assert replacement["seatId"] != stale["seatId"]
             http(player, "/v1/seat", method="DELETE", token=replacement["credential"])
             http(player, "/v1/snapshot", token=replacement["credential"], expected=401)
-            third = http(player, "/v1/join", method="POST", body={"code": code})
-            http(player, "/v1/ready", method="PUT", token=third["credential"], body={"ready": True})
+            helper = join_pilot(player, code)
+            assert helper.returncode == 0, helper
+            # The CLI reports only the public seat ID; never show a bearer credential.
+            first, second = helper.stdout.splitlines()
+            third = re.fullmatch(r"试点席 (s[0-9]+) 已就绪，不会答题。仅用于合成课包与一台电视联调。", first)[1]
+            assert second == f"开题前可在主机窗口用 remove {third} 移除试点席。"
+            assert "就绪 3" in say("status", "座位 3")
             say("open 3", "时长必须")
             say("open 30", "答题中")
             say("remove " + seats[0]["seatId"], "不能再移除")
@@ -138,7 +154,7 @@ def check(output=None):
                 say("reveal", "已揭晓")
                 until("本题统计 | 答对 0 | 答错 0 | 未答 3")
             say("next 30", "已结算")
-            until(f'本场成绩：{seats[0]["seatId"]} 10 分 · {seats[1]["seatId"]} 0 分 · {third["seatId"]} 0 分')
+            until(f'本场成绩：{seats[0]["seatId"]} 10 分 · {seats[1]["seatId"]} 0 分 · {third} 0 分')
             with connect(f"ws://127.0.0.1:{player}/v1/events", subprotocols=["nova.v1"],
                          additional_headers={"Authorization": "Bearer " + seats[0]["credential"]},
                          open_timeout=3, close_timeout=2) as ws:
@@ -149,7 +165,7 @@ def check(output=None):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=3)
-        print("PASS extracted teacher bundle: lobby cleanup, active-seat preservation, operator controls, score isolation and bounded shutdown")
+        print("PASS extracted teacher bundle: lobby cleanup, active-seat preservation, operator controls, pilot seat, score isolation and bounded shutdown")
 
 
 if __name__ == "__main__":
