@@ -11,6 +11,8 @@ on:
       - 'tools/check-assets.py'
       - 'tools/export-tv-pilot.py'
       - 'tools/prepare-tv-export.py'
+      - 'tools/check-tuanjie-framework.py'
+      - 'tools/check-gameframework-next.py'
       - 'ContentSource/Noto-CJK-OFL.txt'
       - 'UnityProject/Assets/Nova/Editor/**'
       - 'checks/**'
@@ -32,6 +34,6 @@ jobs:
         with:
           global-json-file: global.json
       - run: python3 tools/check-assets.py
-      - run: python3 -B checks/check_tv_font.py && python3 -B checks/check_tv_export.py
+      - run: python3 -B checks/check_tv_font.py && python3 -B checks/check_tv_export.py && python3 -B checks/check_tuanjie_framework.py
       - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
       - run: dotnet run --configuration Release --project checks/Nova.Television.Checks

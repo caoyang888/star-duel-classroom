@@ -4,13 +4,19 @@ using GameFramework.Event;
 using GameFramework.Fsm;
 using GameFramework.Procedure;
 
-internal static class Program
+public static class FrameworkLifecycleProbe
 {
     private static int shown;
     private static int left;
     private static int received;
     internal static void Main(string[] args)
     {
+        Run(args.Length == 1 && args[0] == "observe-upstream-gap");
+    }
+
+    public static void Run(bool expectUnpatched = false)
+    {
+        shown = left = received = 0;
         var events = GameFrameworkSystem.GetModule<IEventManager>();
         var op = GameFrameworkSystem.GetModule<IProcedureManager>();
         var fsm = GameFrameworkSystem.GetModule<IFsmManager>();
@@ -31,7 +37,7 @@ internal static class Program
         Check(used.Count == 0, "pooled event clears its payload");
         ReferencePool.Release(used);
         GameFrameworkSystem.Shutdown();
-        if (args.Length == 1 && args[0] == "observe-upstream-gap")
+        if (expectUnpatched)
         {
             Check(left == 1, "expected the unmodified pinned upstream to skip procedure shutdown");
             Console.WriteLine("REPRO pinned upstream: active procedure receives no shutdown callback");

@@ -31,3 +31,11 @@ python3 -B tools/check-gameframework-next.py /path/to/next
 `python3 -B tools/check-gameframework-next.py /path/to/GameFramework-Next --stage-package /existing/parent/nova-next-core-check` 从锁定 Git 提交生成独立 UPM 本地包，只取核验过的纯 C# 核心源文件和 MIT 许可，应用已审计的退出修补，并在写出前用同一批源代码运行 .NET 回归。不会更改 NOVA 的包清单，也不会覆盖已有目录。使用团结的 Package Manager → Add package from disk，选该目录的 `package.json`，先在单独测试项目导入；这是 B02 的一项测试制品，不是完整框架的替代品。
 
 验证记录：同一上游提交重复生成结果逐文件一致；实际编译、事件处理、流程退出和重启通过。团结尚未运行本地包导入、UI 生命周期、YooAsset 和 IL2CPP。
+
+### 在已安装的团结上分开验证
+
+```bash
+python3 -B tools/check-tuanjie-framework.py /path/to/Tuanjie /path/to/next artifacts/framework-editor
+```
+
+分别创建空项目和嵌入锁定核心 UPM 的临时项目。后者在编辑器里执行与 .NET 相同的流程开关、事件回收和关闭重启测试，而不只是检查能否编译。退出码为零但没有执行标志不算通过；空项目失败时不再启动框架项目，不误判成框架问题。输出目录须为新目录，记录两份编辑器日志及源码/框架/编辑器版本，不修改任何工作树和实际游戏包。云端已验证入口编排与真实上游核心 .NET 回归；未运行实际团结，也未涵盖实际 UI、YooAsset 或 Android IL2CPP。
