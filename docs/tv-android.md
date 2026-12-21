@@ -28,9 +28,15 @@ dotnet run -c Release --project checks/Nova.Television.Checks
 
 ## 已安装团结的机器上批量导出
 
-从仓库根目录运行 `python3 -B tools/export-tv-pilot.py /absolute/path/to/Tuanjie artifacts/tv-debug`。需要 Python 3.12+、锁定版本的团结和 Android 模块；`artifacts` 必须已存在，`tv-debug` 不得已存在。脚本只导出已提交的工程，在临时副本生成场景，不改主工作区的 Assets、设置或缓存。保留来源提交、团结导出日志与接好遥控器的 Gradle 工程。用 Android Studio 打开生成的 `gradle/` 后仍需构建调试 APK、安装并用原装遥控器验证。此命令还没有在合资格的团结节点运行通过。
+从仓库根目录运行 `python3 -B tools/export-tv-pilot.py /absolute/path/to/Tuanjie artifacts/tv-debug --font /absolute/path/to/NotoSansCJKsc-Regular.otf`。需要 Python 3.12+、锁定版本的团结和 Android 模块；`artifacts` 必须已存在，`tv-debug` 不得已存在。脚本只导出已提交的工程，在临时副本生成场景，不改主工作区的 Assets、设置或缓存。保留来源提交、团结导出日志与接好遥控器的 Gradle 工程。用 Android Studio 打开生成的 `gradle/` 后仍需构建调试 APK、安装并用原装遥控器验证。此命令还没有在合资格的团结节点运行通过。
 
 
 ### IL2CPP 的保留清单
 
 电视端 JSON 通过反射绑定 DTO，`Runtime/Television/link.xml` 只保留协议和主题表的具体契约，不保留整个程序集。纯 C# 回归按编译后的 `DataContract` 集合检查覆盖，缺项或重复项会失败。JNI 入口继续使用 `[Preserve]`。这不代替 IL2CPP 真机验证，首次构建后要实际检查进房、推送、交卷、揭晓、主题与遥控消息。
+
+### 电视中文字体
+
+使用 [Noto CJK Sans2.004 的官方静态简中 Regular OTF（16.4 MB）](https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf)。同一文件可跨工作区复用；导出不自动下载。导出前验证字节数和固定 SHA-256，再复制到临时项目；编辑器将字体绑定到试点场景，字体不能导入时停止导出，不回退到设备字体生成 APK。许可和版权声明随游戏 StreamingAssets 分发。编辑器单独预览没有提供此字体时，仍可使用已有系统字体回退。
+
+云端可离线验证复制、许可和常用字符覆盖；字体是否进入 APK、电视中文是否清晰、实际题库的特殊字符覆盖和运行时内存，必须在真实构建和电视上核对。

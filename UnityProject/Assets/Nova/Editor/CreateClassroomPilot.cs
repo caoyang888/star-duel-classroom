@@ -16,16 +16,35 @@ internal static class CreateClassroomPilot
         if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EnsureScene();
     }
 
-    private static void EnsureScene()
+    private const string FontPath = "Assets/Nova/Content/Shared/Fonts/NotoSansCJKsc-Regular.otf";
+
+    private static void EnsureScene(bool requireBundledFont = false)
     {
-        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
+        var font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+        if (requireBundledFont && font == null)
+            throw new InvalidOperationException("The locked simplified Chinese font did not import.");
+
+        bool exists = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null;
+        var scene = exists
+            ? EditorSceneManager.OpenScene(ScenePath)
+            : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        if (!exists)
+            new GameObject("NOVA TV Pilot", typeof(ClassroomPilotView));
+
+        if (font != null)
         {
-            EditorSceneManager.OpenScene(ScenePath);
-            return;
+            var view = UnityEngine.Object.FindObjectOfType<ClassroomPilotView>();
+            if (view == null)
+                throw new InvalidOperationException("The classroom pilot scene has no active view.");
+            var binding = new SerializedObject(view);
+            var field = binding.FindProperty("classroomFont");
+            if (field == null)
+                throw new InvalidOperationException("The classroom font field could not be found.");
+            field.objectReferenceValue = font;
+            binding.ApplyModifiedPropertiesWithoutUndo();
         }
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        new GameObject("NOVA TV Pilot", typeof(ClassroomPilotView));
-        if (!EditorSceneManager.SaveScene(scene, ScenePath))
+        if ((!exists || scene.isDirty) && !EditorSceneManager.SaveScene(scene, ScenePath))
             throw new InvalidOperationException("Cannot save the classroom pilot scene.");
     }
 
@@ -37,7 +56,7 @@ internal static class CreateClassroomPilot
             throw new InvalidOperationException("Use the NOVA batch exporter with a new absolute Gradle directory.");
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             throw new InvalidOperationException("Run the locked editor with the Android build module and -buildTarget Android.");
-        EnsureScene();
+        EnsureScene(requireBundledFont: true);
         EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
         EditorUserBuildSettings.buildAppBundle = false;
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

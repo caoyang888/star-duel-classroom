@@ -9,6 +9,10 @@ on:
       - 'Config/Generated/Client/**'
       - 'UnityProject/Assets/Nova/Content/Shared/Config/**'
       - 'tools/check-assets.py'
+      - 'tools/export-tv-pilot.py'
+      - 'tools/prepare-tv-export.py'
+      - 'ContentSource/Noto-CJK-OFL.txt'
+      - 'UnityProject/Assets/Nova/Editor/**'
       - 'checks/**'
       - 'global.json'
       - '.github/workflows/nova-rules.yml'
@@ -28,5 +32,6 @@ jobs:
         with:
           global-json-file: global.json
       - run: python3 tools/check-assets.py
+      - run: python3 -B checks/check_tv_font.py && python3 -B checks/check_tv_export.py
       - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
       - run: dotnet run --configuration Release --project checks/Nova.Television.Checks

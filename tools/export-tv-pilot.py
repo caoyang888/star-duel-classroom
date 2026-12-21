@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Export a committed NOVA TV pilot with an already installed Tuanjie editor."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -11,12 +13,39 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(editor, output):
+FONT_NAME = "NotoSansCJKsc-Regular.otf"
+FONT_SIZE = 16437364
+FONT_SHA256 = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+FONT_COPYRIGHT = "Copyright 2014–2021 Adobe (http://www.adobe.com/)."
+
+
+def checked_font(path):
+    path = path.resolve(strict=True)
+    if not path.is_file() or path.stat().st_size != FONT_SIZE:
+        raise ValueError("Provide the unmodified Noto Sans CJK SC Regular OTF from Sans2.004.")
+    with path.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != FONT_SHA256:
+            raise ValueError("The supplied Noto font does not match the locked release.")
+    return path
+
+
+def stage_font(project, font, notice):
+    assets = project / "Assets"
+    destination = assets / "Nova/Content/Shared/Fonts" / FONT_NAME
+    shutil.copyfile(font, destination)
+    (assets / "StreamingAssets").mkdir(exist_ok=True)
+    (assets / "StreamingAssets/NOVA-Noto-CJK-OFL.txt").write_text(
+        FONT_COPYRIGHT + "\n\n" + notice.decode("utf-8"), encoding="utf-8", newline="\n"
+    )
+
+
+def run(editor, output, font):
+    font = checked_font(font)
     editor = editor.resolve(strict=True)
     output = output.absolute()
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
         raise ValueError("Use a new output directory under an existing parent.")
-    if subprocess.check_output(["git", "status", "--porcelain", "--", "UnityProject", "android", "tools"],
+    if subprocess.check_output(["git", "status", "--porcelain", "--", "UnityProject", "android", "tools", "ContentSource/Noto-CJK-OFL.txt"],
                                cwd=ROOT).strip():
         raise ValueError("Commit intended UnityProject, Android and tool changes before exporting.")
     expected = (ROOT / "UnityProject/ProjectSettings/ProjectVersion.txt").read_text().splitlines()[0].split(": ", 1)[1]
@@ -27,6 +56,10 @@ def run(editor, output):
     output.mkdir()
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     (output / "source-commit.txt").write_text(head + "\n", encoding="ascii")
+    notice = subprocess.check_output(
+        ["git", "show", f"{head}:ContentSource/Noto-CJK-OFL.txt"], cwd=ROOT
+    )
+    (output / "bundled-font.txt").write_text(f"{FONT_NAME} SHA256 {FONT_SHA256}\n", encoding="ascii")
     gradle = output / "gradle"
     with tempfile.TemporaryDirectory(prefix="nova-tv-") as temp:
         archive = Path(temp) / "project.tar"
@@ -34,6 +67,7 @@ def run(editor, output):
                        cwd=ROOT, check=True)
         with tarfile.open(archive) as bundle:
             bundle.extractall(temp, filter="data")
+        stage_font(Path(temp) / "UnityProject", font, notice)
         subprocess.run([editor, "-batchmode", "-nographics", "-quit", "-projectPath",
                         Path(temp) / "UnityProject", "-buildTarget", "Android", "-executeMethod",
                         "CreateClassroomPilot.ExportAndroidGradle", "-logFile", output / "tuanjie-export.log"],
@@ -46,5 +80,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("editor", type=Path, help="Executable of the installed, licensed Tuanjie editor.")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--font", required=True, type=Path,
+                        help="Local, unmodified Noto Sans CJK SC Regular OTF (Sans2.004); no automatic download.")
     args = parser.parse_args()
-    run(args.editor, args.output)
+    run(args.editor, args.output, args.font)
