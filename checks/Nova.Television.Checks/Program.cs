@@ -10,6 +10,16 @@ internal static class Program
     private static void Main(string[] args)
     {
         if (args.Length > 0) { HostIntegration.Run(args).GetAwaiter().GetResult(); return; }
+        Case("native Android receiver rejects stale epochs and system keys", () =>
+        {
+            Expect(NativeRemoteFrame.TryRead("17:145:1", 17, out var code, out var down, out var reset) &&
+                code == 145 && down && !reset);
+            Expect(NativeRemoteFrame.TryRead("17:145:0", 17, out _, out down, out _) && !down);
+            Expect(NativeRemoteFrame.TryRead("17:reset", 17, out _, out _, out reset) && reset);
+            Expect(!NativeRemoteFrame.TryRead("16:145:1", 17, out _, out _, out _));
+            Expect(!NativeRemoteFrame.TryRead("17:24:1", 17, out _, out _, out _));
+            Expect(!NativeRemoteFrame.TryRead("17:20:2", 17, out _, out _, out _));
+        });
         Case("Android row digits, keypad, arrows, confirm and back", () =>
         {
             var keys = new RemoteKeys();

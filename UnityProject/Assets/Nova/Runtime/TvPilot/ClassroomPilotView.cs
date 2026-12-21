@@ -25,6 +25,7 @@ namespace Nova.TvPilot
             (KeyCode.Keypad1,145),(KeyCode.Keypad2,146),(KeyCode.Keypad3,147),(KeyCode.Keypad4,148)
         };
 
+        private AndroidRemoteBridge androidRemote;
         private Font font;
         private bool ownsFont;
         private RectTransform joinPanel, gamePanel;
@@ -60,6 +61,8 @@ namespace Nova.TvPilot
             if (FindObjectOfType<EventSystem>() == null)
                 new GameObject("Pilot EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
             Build();
+            androidRemote = gameObject.AddComponent<AndroidRemoteBridge>();
+            androidRemote.Initialize(this);
         }
 
         private void Start() => EventSystem.current.SetSelectedGameObject(hostField.gameObject);
@@ -68,11 +71,13 @@ namespace Nova.TvPilot
         {
             var view = connection?.View;
             var options = view?.Frame?.Snapshot;
+            bool nativeCapture = androidRemote.Capture(options != null && options.Phase != RoomPhase.Lobby &&
+                !exitOverlay.gameObject.activeSelf);
             if (exitOverlay.gameObject.activeSelf)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) Stay();
             }
-            else if (connection != null && options != null && options.Phase != RoomPhase.Lobby)
+            else if (!nativeCapture && connection != null && options != null && options.Phase != RoomPhase.Lobby)
                 PollKeys();
             view = connection?.View;
             var frame = view?.Frame;
@@ -124,6 +129,14 @@ namespace Nova.TvPilot
             if (submitChoice.gameObject.activeSelf)
                 submitChoice.GetComponent<Image>().color = view.Focus == frame.ChoiceLabels.Count ? Focus : Panel;
             UpdateImage(view.State == LinkState.Live && showingQuestion ? frame : null, view.Generation);
+        }
+
+        internal void ResetPilotRemote() => connection?.ResetKeys();
+
+        internal void OnPilotAndroidKey(int code, bool down)
+        {
+            if (connection != null && !exitOverlay.gameObject.activeSelf && connection.OnAndroidKey(code, down, 0))
+                AskLeave();
         }
 
         private void PollKeys()

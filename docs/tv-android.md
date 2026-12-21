@@ -1,0 +1,27 @@
+# Android TV 遥控器试点
+
+## 生成试点 APK 的代码路径
+
+1. 团结使用仓库锁定版本，菜单 **NOVA → Create Classroom TV Pilot Scene**。增加场景到 Android Build Settings；入口用 **Activity**（非 GameActivity），导出到独立 Gradle 工作目录。
+2. 导出完成后执行 `python3 tools/prepare-tv-export.py /path/to/gradle-export`。它保留 Unity Activity 原配置和 metadata，在导出副本更换 Activity、打开横屏与 TV 启动入口、声明 Internet 和无需触摸屏，接入 Java 桥和试点启动图。普通 Android、Windows 和仓库的原版教师端不受影响。
+3. 仅用于受控局域网试点：导出工具允许明文 HTTP/WS，不能用这套网络设置直接上线。使用随团结安装的 Android SDK/NDK/JDK 对该 Gradle 工程构建；机构环境准备后记录实际工具版本和构建日志，不能把 Python 导出测试当作 APK 已生成。
+
+参考 [Unity 自定义 Android Activity](https://docs.unity3d.com/2022.3/Documentation/Manual/android-custom-activity.html) 与 [Android TV 入口和触摸声明](https://developer.android.com/training/tv/start/start)。
+
+## 如何验收
+
+- 先用原装遥控器进房；输入 IP/房间码、待机与弹窗保留普通 Unity 焦点与 Android IME 路径。游戏内才截获已登记的方向、返回、确认、顶排/小键盘 1–4，不吃音量、Home、退格、其他数字。返回打开离开确认；不应从输入框直接误交卷。
+- 单选、带/不带数字键多选各走一遍；按住数字直到下一道题、把游戏切到后台再回前台、断网恢复后立即按选项，验证松开后重新按才生效。桥只发送初次按下与一次松开，Activity 与 Unity 间使用捕获代号过滤旧消息。
+- 桌面键盘回退仍保留。不同厂商可能不给应用分发数字键；原装遥控器未测时不能宣告支持该机型，ADB 按键注入只用作调试。
+
+## 无引擎回归
+
+```bash
+out="$(mktemp -d)"
+javac --release 8 -d "$out" android/tv-pilot/RemoteKeyPolicy.java checks/android/RemoteKeyCheck.java
+java -cp "$out" net.novaclassroom.tv.RemoteKeyCheck
+python3 -B checks/check_tv_export.py
+dotnet run -c Release --project checks/Nova.Television.Checks
+```
+
+以上覆盖输入路由逻辑、C# 消息过滤和合成 Gradle 导出清单。没有编译 `NovaTvActivity` 所需的真实 Android/团结类库，没实机、没 APK。
