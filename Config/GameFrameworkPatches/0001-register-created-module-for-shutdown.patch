@@ -1,0 +1,19 @@
+--- a/Base/GameFrameworkEntry.cs
++++ b/Base/GameFrameworkEntry.cs
+@@ -135,6 +135,16 @@
+                 current = current.Next;
+             }
+
++            // Keep the same priority order for teardown as the framework module list.
++            if (current != null)
++            {
++                s_GameFrameworkModules.AddBefore(current, module);
++            }
++            else
++            {
++                s_GameFrameworkModules.AddLast(module);
++            }
++
+             if (moduleType.GetInterface(nameof(IUpdateModule)) != null)
+             {
+                 LinkedListNode<GameFrameworkModule> currentUpdate = s_UpdateModules.First;

@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/Alex-Rachel/GameFramework-Next.git",
+  "commit": "4f2fbfa6fc0eb0bfa55c92fd51df295eae3de4b3",
+  "upstreamUnity": "2021.3.24f1",
+  "testedTargetEditor": null,
+  "targetTuanjie": "2022.3.62t20",
+  "coreRoot": "UnityProject/Assets/UnityGameFramework/Scripts/Runtime/GameFramework",
+  "upstreamPackages": {
+    "yooAssetEmbedded": "2.1.1",
+    "uniTaskEmbedded": "2.5.4",
+    "urp": "12.1.11",
+    "scriptableBuildPipelineManifest": "1.20.2",
+    "scriptableBuildPipelineResolved": "1.21.21",
+    "textMeshPro": "3.0.6",
+    "hybridClrUpstreamLockHash": "67c487f521087a3887e6c8817dff3cd264aa4f20",
+    "hybridClr": "unpinned upstream manifest but its upstream lock records a revision; excluded from NOVA cold-start compatibility test"
+  }
+}
