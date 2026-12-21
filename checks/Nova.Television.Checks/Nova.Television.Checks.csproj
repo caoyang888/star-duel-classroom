@@ -8,6 +8,8 @@
   <ItemGroup>
     <Content Include="../../Config/Generated/Client/*.json"
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../UnityProject/Assets/Nova/Runtime/Television/link.xml"
+             Link="link.xml" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../UnityProject/Assets/Nova/Runtime/Television/*.cs" Link="Television/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

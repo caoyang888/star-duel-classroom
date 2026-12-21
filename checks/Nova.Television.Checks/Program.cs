@@ -24,6 +24,20 @@ internal static class Program
             else HostIntegration.Run(args).GetAwaiter().GetResult();
             return;
         }
+        Case("managed stripping preserves exactly the compiled television wire contracts", () =>
+        {
+            var assembly = System.Xml.Linq.XDocument.Load(System.IO.Path.Combine(AppContext.BaseDirectory, "link.xml"))
+                .Root.Elements("assembly").Single();
+            Expect((string)assembly.Attribute("fullname") == "Nova.Television");
+            var kept = assembly.Elements("type").ToArray();
+            Expect(kept.All(x => (string)x.Attribute("preserve") == "all"));
+            var required = typeof(TvSeat).Assembly.GetTypes()
+                .Where(t => t.Namespace == "Nova.Television" &&
+                    t.IsDefined(typeof(System.Runtime.Serialization.DataContractAttribute), inherit: false))
+                .Select(t => t.FullName).OrderBy(x => x, StringComparer.Ordinal);
+            Expect(required.SequenceEqual(kept.Select(x => (string)x.Attribute("fullname"))
+                .OrderBy(x => x, StringComparer.Ordinal)));
+        });
         Case("two Luban palettes for the same mode and an unknown override falls back", () =>
         {
             var palettes = Exported("theme");

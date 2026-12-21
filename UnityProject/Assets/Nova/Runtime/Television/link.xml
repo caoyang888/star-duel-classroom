@@ -1,13 +1,16 @@
 <linker>
   <assembly fullname="Nova.Television">
-    <type fullname="Nova.Television.WireJoinRequest" preserve="all"/>
-    <type fullname="Nova.Television.WireReady" preserve="all"/>
-    <type fullname="Nova.Television.WireSubmit" preserve="all"/>
-    <type fullname="Nova.Television.WireReceipt" preserve="all"/>
-    <type fullname="Nova.Television.WireJoin" preserve="all"/>
-    <type fullname="Nova.Television.WireSnapshot" preserve="all"/>
-    <type fullname="Nova.Television.WireQuestion" preserve="all"/>
-    <type fullname="Nova.Television.WireChoice" preserve="all"/>
-    <type fullname="Nova.Television.TvThemeWire" preserve="all"/>
+    <type fullname="Nova.Television.TvModeWire" preserve="all" />
+    <type fullname="Nova.Television.TvThemeWire" preserve="all" />
+    <type fullname="Nova.Television.WireChoice" preserve="all" />
+    <type fullname="Nova.Television.WireJoin" preserve="all" />
+    <type fullname="Nova.Television.WireJoinRequest" preserve="all" />
+    <type fullname="Nova.Television.WireQuestion" preserve="all" />
+    <type fullname="Nova.Television.WireReady" preserve="all" />
+    <type fullname="Nova.Television.WireReceipt" preserve="all" />
+    <type fullname="Nova.Television.WireReview" preserve="all" />
+    <type fullname="Nova.Television.WireSnapshot" preserve="all" />
+    <type fullname="Nova.Television.WireStage" preserve="all" />
+    <type fullname="Nova.Television.WireSubmit" preserve="all" />
   </assembly>
 </linker>
