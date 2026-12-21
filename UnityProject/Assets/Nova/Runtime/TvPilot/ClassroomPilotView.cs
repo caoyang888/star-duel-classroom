@@ -32,7 +32,11 @@ namespace Nova.TvPilot
         private InputField hostField, portField, codeField;
         private Text connectionStatus, heading, prompt, progress, countdown;
         private readonly Text[] choices = new Text[4];
-        private Button ready, enter, submitChoice, leave;
+        private Button ready, enter, submitChoice, leave, search;
+        private readonly Button[] foundButtons = new Button[3];
+        private System.Collections.Generic.IReadOnlyList<LanRoom> foundRooms = Array.Empty<LanRoom>();
+        private double searchExpires;
+        private CancellationTokenSource discovery;
         private Button leaveConfirm, stay;
         private RectTransform exitPanel;
         private RectTransform exitOverlay;
@@ -85,6 +89,8 @@ namespace Nova.TvPilot
             joinPanel.gameObject.SetActive(!joined);
             gamePanel.gameObject.SetActive(joined);
             enter.interactable = connection == null;
+            search.interactable = connection == null && discovery == null;
+            if (foundRooms.Count > 0 && Time.realtimeSinceStartupAsDouble > searchExpires) HideRoomResults();
             connectionStatus.text = error ?? TvScreenText.Status(view);
             if (frame == null)
             {
@@ -148,9 +154,67 @@ namespace Nova.TvPilot
             }
         }
 
+        private async void FindRooms()
+        {
+            if (connection != null || discovery != null) return;
+            HideRoomResults();
+            error = "正在搜索本地课堂…";
+            using (var cancel = new CancellationTokenSource())
+            {
+                discovery = cancel;
+                try
+                {
+                    var rooms = await LanDiscovery.ListenAsync(cancel.Token);
+                    if (this == null || discovery != cancel || cancel.IsCancellationRequested) return;
+                    foundRooms = rooms;
+                    searchExpires = Time.realtimeSinceStartupAsDouble + 12;
+                    error = rooms.Count == 0 ? "没有收到房间广播，请手动填写老师电脑 IP" : "选中老师的电脑，再输入房间码";
+                    for (var i = 0; i < foundButtons.Length; i++)
+                    {
+                        var button = foundButtons[i];
+                        if (i >= rooms.Count) break;
+                        var room = rooms[i];
+                        button.GetComponentInChildren<Text>().text = $"{room.Address}:{room.PlayerPort}";
+                        button.gameObject.SetActive(true);
+                    }
+                    if (rooms.Count > 0) EventSystem.current.SetSelectedGameObject(foundButtons[0].gameObject);
+                }
+                catch (OperationCanceledException) { }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    if (this != null && discovery == cancel) error = "无法搜索，请手动填写老师电脑 IP";
+                }
+                finally { if (discovery == cancel) discovery = null; }
+            }
+        }
+
+        private void PickRoom(int index)
+        {
+            if (index >= foundRooms.Count) return;
+            var room = foundRooms[index];
+            hostField.text = room.Address.ToString();
+            portField.text = room.PlayerPort.ToString(CultureInfo.InvariantCulture);
+            HideRoomResults();
+            EventSystem.current.SetSelectedGameObject(codeField.gameObject);
+            codeField.ActivateInputField();
+        }
+
+        private void HideRoomResults()
+        {
+            foundRooms = Array.Empty<LanRoom>();
+            foreach (var button in foundButtons)
+            {
+                if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject)
+                    EventSystem.current.SetSelectedGameObject(search.gameObject);
+                button.gameObject.SetActive(false);
+            }
+        }
+
         private async void Join()
         {
             if (connection != null) return;
+            discovery?.Cancel();
+            HideRoomResults();
             error = null;
             if (!int.TryParse(portField.text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) ||
                 codeField.text.Trim().Length != 12)
@@ -269,6 +333,7 @@ namespace Nova.TvPilot
         private void OnDestroy()
         {
             lifetime?.Cancel();
+            discovery?.Cancel();
             imageLoad?.Cancel();
             ClearIllustration();
             if (ownsFont && font != null) Destroy(font);
@@ -292,7 +357,16 @@ namespace Nova.TvPilot
             hostField = Field(joinPanel, "Host address", "老师电脑 IP", "", .02f, .56f, .65f, .69f);
             portField = Field(joinPanel, "Player port", "端口", "48110", .69f, .56f, .97f, .69f);
             codeField = Field(joinPanel, "Room code", "12 位房间码", "", .02f, .39f, .97f, .52f);
-            enter = Action(joinPanel, "Enter room", "加入课堂", .02f, .17f, .37f, .32f, Join);
+            enter = Action(joinPanel, "Enter room", "加入课堂", .02f, .23f, .37f, .36f, Join);
+            search = Action(joinPanel, "Discover classroom", "搜索局域网", .55f, .23f, .97f, .36f, FindRooms);
+            for (int i = 0; i < foundButtons.Length; i++)
+            {
+                var index = i;
+                float x = .02f + i * .32f;
+                foundButtons[i] = Action(joinPanel, "Found classroom " + (i + 1), "", x, .02f, x + .30f, .17f,
+                    () => PickRoom(index));
+                foundButtons[i].gameObject.SetActive(false);
+            }
             gamePanel = Layer(safe, "Classroom", 0, .14f, 1, 1);
             heading = Label(gamePanel, "Stage", "", 58, 0, .84f, .49f, 1);
             progress = Label(gamePanel, "Score and progress", "", 30, 0, .73f, .7f, .85f);

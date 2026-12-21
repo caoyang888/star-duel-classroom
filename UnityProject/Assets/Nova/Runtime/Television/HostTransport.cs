@@ -24,7 +24,7 @@ namespace Nova.Television
         public HostTransport(string ipv4, int port)
         {
             if (!IPAddress.TryParse(ipv4, out var address) || address.AddressFamily != AddressFamily.InterNetwork ||
-                address.ToString() != ipv4 || !IsLocal(address) || port < 1024 || port > 65535)
+                address.ToString() != ipv4 || !LanDiscovery.IsPrivateV4(address) || port < 1024 || port > 65535)
                 throw new ArgumentException("Expected a literal private LAN IPv4 address and a player port.");
             http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
             {
@@ -35,13 +35,6 @@ namespace Nova.Television
 
         async Task<IPlayerEvents> IPlayerLink.OpenEventsAsync(TvSeat seat, CancellationToken stop) =>
             await OpenEventsAsync(seat, stop).ConfigureAwait(false);
-
-        private static bool IsLocal(IPAddress address)
-        {
-            var v = address.GetAddressBytes();
-            return v[0] == 127 || v[0] == 10 || (v[0] == 172 && v[1] >= 16 && v[1] <= 31) ||
-                (v[0] == 192 && v[1] == 168);
-        }
 
         public async Task<TvSeat> JoinAsync(string code, CancellationToken stop)
         {

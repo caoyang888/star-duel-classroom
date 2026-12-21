@@ -1,18 +1,12 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
+using Nova.Television;
 using System.Text;
 
 internal static class TeacherConsole
 {
-    internal static bool IsLocal(IPAddress address, string original)
-    {
-        if (address.AddressFamily != AddressFamily.InterNetwork || address.ToString() != original)
-            return false;
-        var v = address.GetAddressBytes();
-        return v[0] == 127 || v[0] == 10 || (v[0] == 172 && v[1] is >= 16 and <= 31) ||
-            (v[0] == 192 && v[1] == 168);
-    }
+    internal static bool IsLocal(IPAddress address, string original) =>
+        address.ToString() == original && LanDiscovery.IsPrivateV4(address);
 
     internal static async Task RunAsync(LocalRoom room, IPAddress address, int port, CancellationToken stop)
     {

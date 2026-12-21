@@ -9,7 +9,32 @@ internal static class Program
 
     private static void Main(string[] args)
     {
-        if (args.Length > 0) { HostIntegration.Run(args).GetAwaiter().GetResult(); return; }
+        if (args.Length > 0)
+        {
+            if (args[0] == "discover")
+            {
+                var rooms = LanDiscovery.ListenAsync(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                Expect(rooms.Count == 1 && rooms[0].PlayerPort == int.Parse(args[1]) &&
+                    System.Net.IPAddress.IsLoopback(rooms[0].Address));
+                Console.WriteLine("PASS real UDP notice received exactly once with correct host endpoint");
+            }
+            else HostIntegration.Run(args).GetAwaiter().GetResult();
+            return;
+        }
+        Case("passive LAN notice validates size, version, port and sender", () =>
+        {
+            var loopback = System.Net.IPAddress.Loopback;
+            Guid id = Guid.NewGuid();
+            var bytes = LanDiscovery.Notice(id, 48110);
+            Expect(LanDiscovery.TryRead(bytes, loopback, out var room) && room.RoomId == id &&
+                room.PlayerPort == 48110 && room.Address.Equals(loopback));
+            Expect(!LanDiscovery.TryRead(bytes, System.Net.IPAddress.Parse("203.0.113.4"), out _));
+            Expect(!LanDiscovery.TryRead(new byte[100], loopback, out _));
+            bytes[9] = (byte)'2';
+            Expect(!LanDiscovery.TryRead(bytes, loopback, out _));
+            var badPort = System.Text.Encoding.ASCII.GetBytes("NOVA-LAN/1|" + id.ToString("N") + "|99999");
+            Expect(!LanDiscovery.TryRead(badPort, loopback, out _));
+        });
         Case("native Android receiver rejects stale epochs and system keys", () =>
         {
             Expect(NativeRemoteFrame.TryRead("17:145:1", 17, out var code, out var down, out var reset) &&

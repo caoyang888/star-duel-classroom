@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using System.Text;
 
 var teacher = args.Length > 0 && args[0] == "--teacher";
-if ((!teacher && args.Length != 1) || (teacher && args.Length is < 2 or > 3))
+var discover = teacher && args.Length >= 3 && args[^1] == "--discover";
+var count = args.Length - (discover ? 1 : 0);
+if ((!teacher && count != 1) || (teacher && count is < 2 or > 3))
 {
-    Console.Error.WriteLine("Usage: Nova.Host <path.lesson.host.json> | --teacher <path.lesson.host.json> [private IPv4]");
+    Console.Error.WriteLine("Usage: Nova.Host <path.lesson.host.json> | --teacher <path.lesson.host.json> [private IPv4] [--discover]");
     return 64;
 }
 var adminToken = teacher ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) :
@@ -15,7 +17,7 @@ if (adminToken == null || adminToken.Length != 64 || !adminToken.All(Uri.IsHexDi
     Console.Error.WriteLine("NOVA_ADMIN_TOKEN must contain 64 randomly generated hex characters.");
     return 64;
 }
-var bind = teacher ? (args.Length == 3 ? args[2] : "127.0.0.1") :
+var bind = teacher ? (count == 3 ? args[2] : "127.0.0.1") :
     Environment.GetEnvironmentVariable("NOVA_PLAYER_BIND") ?? "127.0.0.1";
 if (!IPAddress.TryParse(bind, out var address) || address.Equals(IPAddress.Any) ||
     address.Equals(IPAddress.IPv6Any) || (teacher && !TeacherConsole.IsLocal(address, bind)))
@@ -104,12 +106,16 @@ catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException
     Console.Error.WriteLine("主机无法监听。确认 IP 属于这台电脑，且玩家端口与管理端口未被占用。");
     return 69;
 }
+using var stopDiscovery = CancellationTokenSource.CreateLinkedTokenSource(app.Lifetime.ApplicationStopping);
+var announcement = discover ? DiscoveryAnnouncer.RunAsync(local, address, playerPort, stopDiscovery.Token) : Task.CompletedTask;
 try
 {
     await TeacherConsole.RunAsync(local, address, playerPort, app.Lifetime.ApplicationStopping);
 }
 finally
 {
+    await stopDiscovery.CancelAsync();
+    await announcement;
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
     await app.StopAsync(timeout.Token);
 }

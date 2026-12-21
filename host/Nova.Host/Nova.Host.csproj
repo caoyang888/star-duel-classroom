@@ -5,6 +5,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../UnityProject/Assets/Nova/Runtime/Television/LanDiscovery.cs" Link="Protocol/LanDiscovery.cs" />
     <Compile Include="../../UnityProject/Assets/Nova/Runtime/Rules/*.cs" Link="Rules/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

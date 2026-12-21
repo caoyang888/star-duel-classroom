@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 if "%~1"=="" (
-    echo Usage: Start-Nova.cmd "C:\path\class.lesson.host.json" [local IPv4]
+    echo Usage: Start-Nova.cmd "C:\path\class.lesson.host.json" [local IPv4] [--discover]
     exit /b 64
 )
 where dotnet >nul 2>nul
@@ -18,6 +18,10 @@ if errorlevel 1 (
 if "%~2"=="" (
     dotnet "%~dp0Nova.Host.dll" --teacher "%~f1"
 ) else (
-    dotnet "%~dp0Nova.Host.dll" --teacher "%~f1" "%~2"
+    if "%~3"=="" (
+        dotnet "%~dp0Nova.Host.dll" --teacher "%~f1" "%~2"
+    ) else (
+        dotnet "%~dp0Nova.Host.dll" --teacher "%~f1" "%~2" "%~3"
+    )
 )
 exit /b %ERRORLEVEL%
