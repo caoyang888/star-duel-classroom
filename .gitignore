@@ -10,3 +10,6 @@
 *.keystore
 /checks/**/bin/
 /checks/**/obj/
+
+# Contains answer keys and may contain teacher-provided images.
+*.lesson.host.json
