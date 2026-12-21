@@ -8,7 +8,7 @@ namespace Nova.Television
         {
             if (view == null) return "输入老师电脑的地址和房间码";
             if (view.Problem == ConnectionProblem.JoinRejected) return "进房失败，请核对房间码或确认课堂尚未开始";
-            if (view.Problem == ConnectionProblem.SeatExpired) return "原座位已失效，请退出后重新加入";
+            if (view.Problem == ConnectionProblem.SeatExpired) return "原座位已失效。请确认主持电脑和房间码；主机若已重开，请输入新房间码。";
             if (view.Problem == ConnectionProblem.Incompatible || view.State == LinkState.Incompatible)
                 return "电视端与主机版本不兼容";
             if (view.State == LinkState.Reconnecting ||

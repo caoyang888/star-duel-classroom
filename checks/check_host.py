@@ -1,4 +1,5 @@
 """Start the real development host and drive two synthetic HTTP seats."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,41 @@ def exercise(player, admin, admin_token):
     print("PASS: two HTTP seats joined, readied, answered, retried, revealed and read their own scores")
 
 
+@contextmanager
+def running_host(lesson, player, admin, admin_token, log_path):
+    env = {**os.environ, "NOVA_ADMIN_TOKEN": admin_token, "NOVA_PLAYER_BIND": "127.0.0.1",
+           "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
+    with log_path.open("w+") as log:
+        # Use the same managed DLL as the Windows bundle.
+        assembly = ROOT / "host/Nova.Host/bin/Release/net10.0/Nova.Host.dll"
+        host = subprocess.Popen([os.environ.get("DOTNET", "dotnet"), str(assembly), str(lesson)],
+                                cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(100):
+                if host.poll() is not None:
+                    raise RuntimeError("Host stopped before health check")
+                try:
+                    http(player, "/health")
+                    break
+                except URLError:
+                    time.sleep(.1)
+            else:
+                raise RuntimeError("Host was not ready after ten seconds")
+            yield host
+        except Exception:
+            log.seek(0)
+            print(log.read(), file=sys.stderr)
+            raise
+        finally:
+            if host.poll() is None:
+                host.terminate()
+                try:
+                    host.wait(10)
+                except subprocess.TimeoutExpired:
+                    host.kill()
+                    host.wait()
+
+
 def main(run=exercise, prepare=None):
     admin_token = secrets.token_hex(32)
     player, admin = ports()
@@ -77,37 +113,8 @@ def main(run=exercise, prepare=None):
             prepare = lambda lesson: subprocess.run([sys.executable, "-B", str(ROOT / "tools/import-teacher-lesson.py"),
                         str(ROOT / "checks/fixtures/lessons/synthetic-teacher-export.json"), "--out", str(lesson)], check=True)
         prepare(lesson)
-        env = {**os.environ, "NOVA_ADMIN_TOKEN": admin_token, "NOVA_PLAYER_BIND": "127.0.0.1",
-               "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
-        with (Path(directory) / "host.log").open("w+") as log:
-            # Packaging can disable/delete the native apphost; use the same managed DLL as the Windows bundle.
-            assembly = ROOT / "host/Nova.Host/bin/Release/net10.0/Nova.Host.dll"
-            host = subprocess.Popen([os.environ.get("DOTNET", "dotnet"), str(assembly), str(lesson)],
-                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-            try:
-                for _ in range(100):
-                    if host.poll() is not None:
-                        raise RuntimeError("Host stopped before health check")
-                    try:
-                        http(player, "/health")
-                        break
-                    except URLError:
-                        time.sleep(.1)
-                else:
-                    raise RuntimeError("Host was not ready after ten seconds")
-                run(player, admin, admin_token)
-            except Exception:
-                log.seek(0)
-                print(log.read(), file=sys.stderr)
-                raise
-            finally:
-                if host.poll() is None:
-                    host.terminate()
-                    try:
-                        host.wait(10)
-                    except subprocess.TimeoutExpired:
-                        host.kill()
-                        host.wait()
+        with running_host(lesson, player, admin, admin_token, Path(directory) / "host.log"):
+            run(player, admin, admin_token)
 
 
 if __name__ == "__main__":

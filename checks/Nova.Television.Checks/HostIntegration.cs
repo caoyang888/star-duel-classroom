@@ -25,6 +25,36 @@ internal static class HostIntegration
             await ControllerScenario(host, admin, code.Code, ct);
             return;
         }
+        if (args[0] == "restart")
+        {
+            var previous = new ClassroomConnection(host);
+            var running = previous.RunAsync(code.Code, ct);
+            await Until(() => previous.View.State == LinkState.Live, ct);
+            var room = previous.View.Frame.Snapshot.RoomId;
+            System.IO.File.WriteAllText(args[3], "joined");
+            await running;
+            Check(previous.View.State == LinkState.SessionExpired &&
+                previous.View.Problem == ConnectionProblem.SeatExpired && previous.View.Frame == null,
+                "old seat rejected and cleared after actual host restart");
+            Check(TvScreenText.Status(previous.View).Contains("新房间码"), "restart recovery instruction");
+            var newCode = await Admin<AdminRoom>(admin, "room", null, ct);
+            using var leave = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var fresh = new ClassroomConnection(host);
+            var connected = fresh.RunAsync(newCode.Code, leave.Token);
+            try
+            {
+                await Until(() => fresh.View.State == LinkState.Live, ct);
+                Check(fresh.View.Frame.Snapshot.RoomId != room && fresh.View.Frame.TotalScore == 0 &&
+                    fresh.View.Frame.Snapshot.Phase == RoomPhase.Lobby, "joins fresh classroom without old state");
+            }
+            finally
+            {
+                leave.Cancel();
+                await connected;
+            }
+            Console.WriteLine("PASS actual host process replacement: expired original seat, joined new room");
+            return;
+        }
         var a = await host.JoinAsync(code.Code, ct);
         var b = await host.JoinAsync(code.Code, ct);
         var sa = new TvSession();
