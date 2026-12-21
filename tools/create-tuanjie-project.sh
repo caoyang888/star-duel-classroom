@@ -7,14 +7,16 @@ if [[ $# != 1 || ! -f "$1" || ! -x "$1" ]]; then
 fi
 editor="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
 project="$repo/UnityProject"
-if [[ -e "$project" || -L "$project" ]]; then
-  printf '%s\n' 'UnityProject 已存在；不会覆盖。' >&2
-  exit 73
-fi
+expected='2022.3.62t20'
 mkdir -p "$repo/artifacts"
 log="$repo/artifacts/tuanjie-create.log"
-if ! "$editor" -batchmode -nographics -quit -createProject "$project" -logFile "$log"; then
-  printf '团结项目创建失败，查看：%s\n' "$log" >&2
+version="$("$editor" -version)"
+if ! grep -Fqx "$expected" <<< "$version"; then
+  printf '需要团结 %s，实际输出：%s\n' "$expected" "$version" >&2
+  exit 65
+fi
+if ! "$editor" -batchmode -nographics -quit -projectPath "$project" -logFile "$log"; then
+  printf '团结项目导入失败，查看：%s\n' "$log" >&2
   exit 1
 fi
 if [[ ! -s "$project/ProjectSettings/ProjectVersion.txt" || ! -d "$project/Assets" ]]; then
