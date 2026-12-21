@@ -141,10 +141,12 @@ namespace Nova.TvPilot
                 var label = choices[i];
                 label.transform.parent.gameObject.SetActive(visible);
                 if (!visible) continue;
-                bool chosen = connection.IsSelected(i);
-                label.text = $"{i + 1}     {frame.ChoiceLabels[i]}" + (chosen ? "  ✓" : "");
+                var review = TvScreenText.ChoiceReview(frame, i);
+                bool chosen = !frame.HasReview && connection.IsSelected(i);
+                label.text = $"{i + 1}     {frame.ChoiceLabels[i]}" + review + (chosen ? "  ✓" : "");
                 label.transform.parent.GetComponent<Image>().color = view.CanAnswer && view.Focus == i ? Focus :
-                    chosen ? Selected : Panel;
+                    chosen || (frame.HasReview && System.Linq.Enumerable.Contains(frame.CorrectChoiceIds, frame.Snapshot.ChoiceIds[i])) ?
+                    Selected : Panel;
             }
             submitChoice.gameObject.SetActive(showingQuestion && frame.Snapshot.Multiple && view.CanAnswer);
             if (submitChoice.gameObject.activeSelf)

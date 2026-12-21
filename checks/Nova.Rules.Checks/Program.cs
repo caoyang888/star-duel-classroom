@@ -60,6 +60,7 @@ internal static class Program
         Test("pre-reveal view has only public data", () => {
             var q = Round();
             Throws<InvalidOperationException>(() => q.GetFinalScores());
+            Throws<InvalidOperationException>(() => q.GetReview("s1"));
             using (var doc = JsonDocument.Parse(JsonSerializer.Serialize(q.GetQuestion())))
             {
                 var view = doc.RootElement;
@@ -78,6 +79,11 @@ internal static class Program
             Eq(10, q.GetFinalScores()["s1"]);
             Eq(0, q.GetFinalScores()["s2"]);
             Eq(0, q.GetFinalScores()["s3"]);
+            Eq("a,c", string.Join(",", q.GetReview("s1").CorrectChoiceIds));
+            Eq("a,c", string.Join(",", q.GetReview("s1").SubmittedChoiceIds));
+            Eq("a", string.Join(",", q.GetReview("s2").SubmittedChoiceIds));
+            Eq(0, q.GetReview("s3").SubmittedChoiceIds.Count);
+            Throws<ArgumentException>(() => q.GetReview("unknown"));
             Eq(Receipt.Closed,q.Submit("r1","s3","3",new[]{"a","c"},121));
             Eq(true,q.TryReveal(122));
         });

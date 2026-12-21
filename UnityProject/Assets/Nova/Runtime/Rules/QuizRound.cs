@@ -37,6 +37,18 @@ namespace Nova.Rules
         }
     }
 
+    public sealed class RoundReview
+    {
+        public IReadOnlyList<string> CorrectChoiceIds { get; }
+        public IReadOnlyList<string> SubmittedChoiceIds { get; }
+
+        internal RoundReview(string[] correct, string[] submitted)
+        {
+            CorrectChoiceIds = Array.AsReadOnly(correct);
+            SubmittedChoiceIds = Array.AsReadOnly(submitted);
+        }
+    }
+
     // Single writer: the authoritative room dispatches every command serially.
     // Time is elapsed host monotonic milliseconds, never a client timestamp.
     public sealed class QuizRound
@@ -118,6 +130,15 @@ namespace Nova.Rules
         {
             if (!Revealed) throw new InvalidOperationException("Scores are not public before reveal");
             return finalScores;
+        }
+
+        public RoundReview GetReview(string seatId)
+        {
+            if (!Revealed) throw new InvalidOperationException("Review is not public before reveal");
+            if (seatId == null || !eligible.Contains(seatId)) throw new ArgumentException("Unknown seat.", nameof(seatId));
+            var ballot = ballots.TryGetValue(seatId, out var submitted) ? submitted : null;
+            return new RoundReview(question.Choices.Where(c => answer.Contains(c.Id)).Select(c => c.Id).ToArray(),
+                question.Choices.Where(c => ballot != null && ballot.Selection.Contains(c.Id)).Select(c => c.Id).ToArray());
         }
 
         private HashSet<string> ReadSelection(IEnumerable<string> selection)

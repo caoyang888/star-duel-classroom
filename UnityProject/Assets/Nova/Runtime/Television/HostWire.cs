@@ -37,6 +37,9 @@ namespace Nova.Television
         public int Streak { get; }
         public StageCue Cue { get; }
         public bool HasStage { get; }
+        public bool HasReview { get; }
+        public System.Collections.Generic.IReadOnlyList<string> CorrectChoiceIds { get; } = Array.Empty<string>();
+        public System.Collections.Generic.IReadOnlyList<string> SubmittedChoiceIds { get; } = Array.Empty<string>();
 
         internal PlayerFrame(WireSnapshot q)
         {
@@ -57,6 +60,19 @@ namespace Nova.Television
             QuestionNumber = q.QuestionNumber;
             QuestionCount = q.QuestionCount;
             RemainingMs = q.RemainingMs;
+            if (phase == RoomPhase.Reveal && q.Review != null)
+            {
+                var ids = choices.Select(c => c.Id).ToArray();
+                if (ValidReviewIds(q.Review.CorrectChoiceIds, ids) && q.Review.CorrectChoiceIds.Length > 0 &&
+                    ValidReviewIds(q.Review.SubmittedChoiceIds, ids) &&
+                    (q.Question.Multiple || q.Review.CorrectChoiceIds.Length == 1 && q.Review.SubmittedChoiceIds.Length <= 1) &&
+                    (q.Submitted == (q.Review.SubmittedChoiceIds.Length > 0)))
+                {
+                    CorrectChoiceIds = Array.AsReadOnly(q.Review.CorrectChoiceIds);
+                    SubmittedChoiceIds = Array.AsReadOnly(q.Review.SubmittedChoiceIds);
+                    HasReview = true;
+                }
+            }
             if (q.Stage != null && q.Stage.Charge >= 0 && q.Stage.Charge <= 2 && q.Stage.Streak >= 0)
             {
                 HasStage = true;
@@ -74,6 +90,11 @@ namespace Nova.Television
                 }
             }
         }
+
+        private static bool ValidReviewIds(string[] values, string[] choices) =>
+            values != null && values.Length <= choices.Length &&
+            values.All(id => id != null && choices.Contains(id, StringComparer.Ordinal)) &&
+            values.Distinct(StringComparer.Ordinal).Count() == values.Length;
     }
 
     internal static class WireJson
@@ -135,6 +156,12 @@ namespace Nova.Television
         [DataMember(Name = "questionCount")] public int QuestionCount { get; set; }
         [DataMember(Name = "remainingMs")] public long RemainingMs { get; set; }
         [DataMember(Name = "stage")] public WireStage Stage { get; set; }
+        [DataMember(Name = "review")] public WireReview Review { get; set; }
+    }
+    [DataContract] internal sealed class WireReview
+    {
+        [DataMember(Name = "correctChoiceIds")] public string[] CorrectChoiceIds { get; set; }
+        [DataMember(Name = "submittedChoiceIds")] public string[] SubmittedChoiceIds { get; set; }
     }
     [DataContract] internal sealed class WireStage
     {

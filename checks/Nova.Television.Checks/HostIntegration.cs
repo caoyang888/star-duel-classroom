@@ -76,6 +76,12 @@ internal static class HostIntegration
         var scoreA = await State(sa, ga, anew, RoomPhase.Reveal, 1, ct);
         var scoreB = await State(sb, gb, bnew, RoomPhase.Reveal, 1, ct);
         Check(scoreA.frame.Score == 10 && scoreB.frame.Score == 0, "independent scores");
+        Check(!f1.frame.HasReview && !resumedB.frame.HasReview, "no review before reveal or on early reconnect");
+        Check(scoreA.frame.HasReview && scoreB.frame.HasReview &&
+            TvScreenText.ChoiceReview(scoreA.frame, Number(scoreA.frame, "对") - RemoteKey.One) == "（正确 · 已选）" &&
+            TvScreenText.ChoiceReview(scoreB.frame, Number(scoreB.frame, "对") - RemoteKey.One) == "（正确）" &&
+            TvScreenText.ChoiceReview(scoreB.frame, Number(scoreB.frame, "错") - RemoteKey.One) == "（选错）",
+            "reveal shows correct answer and only the seat's own selection");
         Check(scoreA.frame.Cue == StageCue.Hit && scoreA.frame.Charge == 1 &&
             TvScreenText.Stage(scoreA.frame) == "答对了 · 蓄力 1/3" &&
             scoreB.frame.Cue == StageCue.Miss && scoreB.frame.Charge == 0, "typed per-seat duel feedback");

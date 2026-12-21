@@ -69,7 +69,7 @@ async def exercise(player, admin, admin_token):
 
         assert submit(one, "对") == "Accepted"
         accepted = await read(a, one, phase="question-open", after=opened["revision"])
-        assert accepted["submitted"] and accepted["score"] is None
+        assert accepted["submitted"] and accepted["score"] is None and accepted["review"] is None
         assert not (await read(b, two, phase="question-open", after=other["revision"]))["submitted"]
         await a.close()
         async with stream(one) as rejoined:
@@ -90,6 +90,8 @@ async def exercise(player, admin, admin_token):
             )
             assert reveal_a["revision"] == reveal_b["revision"] == second_answered["revision"] + 1
             assert (reveal_a["score"], reveal_b["score"]) == (10, 0)
+            assert reveal_a["review"] == {"correctChoiceIds": [opts["对"]], "submittedChoiceIds": [opts["对"]]}
+            assert reveal_b["review"] == {"correctChoiceIds": [opts["对"]], "submittedChoiceIds": [opts["错"]]}
             assert submit(one, "对") == "Duplicate"
             assert http(player, "/v1/snapshot", token=one["credential"]) == reveal_a
     print("PASS: denied upgrades, live revisions, private scores, deadline reveal, seat reconnect and idempotent retry")

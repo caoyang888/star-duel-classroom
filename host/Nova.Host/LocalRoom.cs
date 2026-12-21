@@ -246,6 +246,7 @@ internal sealed class LocalRoom
                 roundId = round?.Id, remainingMs = remaining, question = finished ? null : round?.GetQuestion(), score, totalScore = seat.TotalScore,
                 questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length,
                 stage = new { seat.Charge, seat.Streak, cue = phase == "reveal" ? seat.StageCue : null },
+                review = phase == "reveal" ? round.GetReview(seat.Id) : null,
                 imageId = round == null || finished ? null : lesson.Questions[questionIndex].ImageId
             };
             return new(revision, snapshot, changed.Task, remaining);

@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace Nova.Television
 {
     public static class TvScreenText
@@ -26,6 +28,17 @@ namespace Nova.Television
                 case RoomPhase.Results: return "课堂结束 · 累计 " + frame.TotalScore + " 分";
                 default: return frame.Ready ? "已就绪，等待老师开始" : "已加入，请确认就绪";
             }
+        }
+
+        public static string ChoiceReview(PlayerFrame frame, int index)
+        {
+            if (frame == null || !frame.HasReview || index < 0 || index >= frame.Snapshot.ChoiceIds.Count)
+                return "";
+            var id = frame.Snapshot.ChoiceIds[index];
+            bool correct = frame.CorrectChoiceIds.Contains(id);
+            bool selected = frame.SubmittedChoiceIds.Contains(id);
+            if (correct) return selected ? "（正确 · 已选）" : "（正确）";
+            return selected ? "（选错）" : "";
         }
 
         public static string Stage(PlayerFrame frame)
