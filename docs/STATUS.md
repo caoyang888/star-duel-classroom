@@ -13,6 +13,10 @@
 
 - 基于原版 `c34caf9` 盘点 104 项运行素材，转换并逐像素验证 73 张 PNG（42 张含透明像素），验证未覆盖原数据或导入 Assets。旧骨骼动画、舞台特效和字体单列，尚未重做或进行团结/真机验证。
 
+## 正在开发
+- A01：纯 C# 单题内核和 8 组回归用例已写入检查点；当前云端没有 .NET，SDK 下载请求超时。先看重写分支 CI 的真实编译结果，未通过之前不计为阶段完成。
+- 本地或 CI 命令：`dotnet run --configuration Release --project checks/Nova.Rules.Checks`，SDK 锁定见 `global.json`。
+
 ## 下一步
 1. 无编辑器先做合成教师课包、C# 规则与主机协议，跑完第一道题的回归。
 2. 在持久化 Linux 节点验证空项目导入与空 Android APK；锁定 Android 模块与工具链。

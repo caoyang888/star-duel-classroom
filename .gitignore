@@ -8,3 +8,5 @@
 /UnityProject/*.sln
 /artifacts/
 *.keystore
+/checks/**/bin/
+/checks/**/obj/

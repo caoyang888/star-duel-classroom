@@ -1,0 +1,27 @@
+name: NOVA Rules
+
+on:
+  push:
+    branches: [rewrite/tuanjie-nova]
+    paths:
+      - 'UnityProject/Assets/Nova/Runtime/Rules/**'
+      - 'checks/**'
+      - 'global.json'
+      - '.github/workflows/nova-rules.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: python3 tools/check-assets.py
+      - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
