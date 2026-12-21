@@ -163,6 +163,17 @@ internal sealed class LocalRoom
         }
     }
 
+    internal TeacherRoomStatus TeacherStatus()
+    {
+        lock (gate)
+        {
+            RevealIfDue(clock.ElapsedMilliseconds);
+            return new TeacherRoomStatus(round?.Id, questionIndex + 1, lesson.Questions.Length,
+                finished ? "results" : round == null ? "lobby" : round.Revealed ? "reveal" : "question-open",
+                credentials.Count, credentials.Values.Count(s => s.Ready), credentials.Values.Count(s => s.Submitted));
+        }
+    }
+
     internal object Snapshot(string token) => Observe(token, after: -1).Snapshot;
 
     // Capture state and the current wake-up signal atomically to avoid a lost notification.
@@ -205,6 +216,7 @@ internal sealed class LocalRoom
     }
 }
 
+internal sealed record TeacherRoomStatus(string RoundId, int Number, int Count, string Phase, int Seats, int Ready, int Submitted);
 internal sealed record RoomObservation(long Revision, object Snapshot, Task Changed, long RemainingMs);
 internal sealed record Submission(string RoundId, string RequestId, string[] ChoiceIds);
 internal sealed record JoinRequest(string Code);

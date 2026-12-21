@@ -1,0 +1,93 @@
+"""Verify the produced archive and play a room through the actual teacher console."""
+import os
+from pathlib import Path
+from queue import Queue
+import re
+import subprocess
+import sys
+import tempfile
+from threading import Thread
+from zipfile import ZipFile
+
+from websockets.sync.client import connect
+
+from check_host import ROOT, http, ports
+
+
+def check():
+    dotnet = os.getenv("DOTNET", "dotnet")
+    with tempfile.TemporaryDirectory(prefix="NOVA 教师试点 ") as work:
+        work = Path(work)
+        bundle = work / "Nova Teacher.zip"
+        subprocess.run([sys.executable, "-B", ROOT / "tools/package-teacher-host.py", bundle], check=True)
+        dest = work / "解压主机"
+        with ZipFile(bundle) as archive:
+            assert set(archive.namelist()) == {
+                "Nova.Host.dll", "Nova.Host.deps.json", "Nova.Host.runtimeconfig.json", "Start-Nova.cmd", "README.md"}
+            assert archive.testzip() is None
+            archive.extractall(dest)
+        lesson = work / "课程 样例.lesson.host.json"
+        subprocess.run([sys.executable, "-B", ROOT / "tools/import-teacher-lesson.py",
+                        ROOT / "checks/fixtures/lessons/synthetic-teacher-export.json", "--out", lesson], check=True)
+        player, admin = ports()
+        env = {**os.environ, "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
+        env.pop("NOVA_ADMIN_TOKEN", None)
+        command = [dotnet, str(dest / "Nova.Host.dll"), "--teacher", str(lesson)]
+        refused = subprocess.run([*command, "0.0.0.0"], cwd=work, env=env, capture_output=True, timeout=8)
+        assert refused.returncode == 64
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", cwd=work, env=env)
+        rows = Queue()
+        Thread(target=lambda: [rows.put(line.rstrip()) for line in iter(proc.stdout.readline, "")], daemon=True).start()
+
+        def until(fragment):
+            for _ in range(40):
+                row = rows.get(timeout=8)
+                if fragment in row:
+                    return row
+            raise AssertionError(f"Missing console line: {fragment}")
+
+        def say(command, expected):
+            proc.stdin.write(command + "\n")
+            proc.stdin.flush()
+            return until(expected)
+
+        try:
+            greeting = until("房间码")
+            code = re.search(r"房间码 ([0-9A-F]{12})", greeting)[1]
+            assert f"127.0.0.1:{player}" in greeting
+            http(player, "/admin/room", expected=404)
+            http(admin, "/admin/room", expected=401)
+            say("open 20", "所有座位都已就绪")
+            seats = [http(player, "/v1/join", method="POST", body={"code": code}) for _ in range(2)]
+            for seat in seats:
+                http(player, "/v1/ready", method="PUT", token=seat["credential"], body={"ready": True})
+            assert "就绪 2" in say("status", "座位 2")
+            say("open 3", "时长必须")
+            say("open 30", "答题中")
+            say("next 30", "尚未揭晓")
+            for seat, answer in zip(seats, ("对", "错")):
+                token = seat["credential"]
+                frame = http(player, "/v1/snapshot", token=token)
+                assert frame["score"] is None and frame["phase"] == "question-open"
+                choice = next(choice["id"] for choice in frame["question"]["choices"] if choice["text"] == answer)
+                assert http(player, "/v1/submit", method="POST", token=token, body={
+                    "roundId": frame["roundId"], "requestId": "test", "choiceIds": [choice]})["receipt"] == "Accepted"
+            say("reveal", "已揭晓")
+            assert [http(player, "/v1/snapshot", token=s["credential"])["score"] for s in seats] == [10, 0]
+            assert "第 2/4 题" in say("next 30", "答题中")
+            with connect(f"ws://127.0.0.1:{player}/v1/events", subprotocols=["nova.v1"],
+                         additional_headers={"Authorization": "Bearer " + seats[0]["credential"]},
+                         open_timeout=3, close_timeout=2) as ws:
+                assert ws.recv(timeout=2)
+                say("quit", "课堂已关闭")
+                assert proc.wait(timeout=8) == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=3)
+        print("PASS extracted teacher bundle: two seats, operator controls, score isolation and bounded shutdown")
+
+
+if __name__ == "__main__":
+    check()

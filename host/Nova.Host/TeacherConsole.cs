@@ -1,0 +1,98 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+internal static class TeacherConsole
+{
+    internal static bool IsLocal(IPAddress address, string original)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork || address.ToString() != original)
+            return false;
+        var v = address.GetAddressBytes();
+        return v[0] == 127 || v[0] == 10 || (v[0] == 172 && v[1] is >= 16 and <= 31) ||
+            (v[0] == 192 && v[1] == 168);
+    }
+
+    internal static async Task RunAsync(LocalRoom room, IPAddress address, int port, CancellationToken stop)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        Console.WriteLine($"NOVA 课堂主机 | 电视地址 {address}:{port} | 房间码 {room.Code}");
+        if (IPAddress.IsLoopback(address))
+            Console.WriteLine("当前仅允许本机试跑。电视联机时，请重新启动并填写本机局域网 IPv4。");
+        Help();
+        Status(room);
+        while (!stop.IsCancellationRequested)
+        {
+            string line;
+            try { line = await Task.Run(Console.ReadLine).WaitAsync(stop); }
+            catch (OperationCanceledException) { break; }
+            if (line == null) break;
+            var command = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (command.Length == 0) continue;
+            try
+            {
+                switch (command[0].ToLowerInvariant())
+                {
+                    case "help" when command.Length == 1: Help(); break;
+                    case "status" when command.Length == 1: Status(room); break;
+                    case "quit" when command.Length == 1:
+                        Console.WriteLine("课堂已关闭。");
+                        return;
+                    case "open":
+                        room.OpenFirst(Seconds(command));
+                        Status(room);
+                        break;
+                    case "reveal" when command.Length == 1:
+                        room.Reveal();
+                        Status(room);
+                        break;
+                    case "next":
+                        room.AdvanceLesson(new NextRequest(room.TeacherStatus().RoundId, Seconds(command)));
+                        Status(room);
+                        break;
+                    default:
+                        Console.WriteLine("命令无效，输入 help 查看用法。");
+                        break;
+                }
+            }
+            catch (RoomError e)
+            {
+                Console.WriteLine(e.Message switch
+                {
+                    "invalid-duration" => "时长必须是 5 至 180 秒。",
+                    "at-least-two-ready-seats-required" => "至少要有两位玩家加入，并且所有座位都已就绪。",
+                    "room-already-started" => "课堂已经开始。要切到下一题，请先揭晓再用 next。",
+                    "reveal-current-round-first" => "本题尚未揭晓。可等待截止，或用 reveal 提前揭晓。",
+                    "question-not-open" => "还没开题，请先用 open。",
+                    "no-matching-current-round" => "尚无可切换的题，或课堂已结束。",
+                    _ => "命令未执行，请输入 status 确认当前状态。"
+                });
+            }
+        }
+    }
+
+    private static int Seconds(string[] command)
+    {
+        if (command.Length == 1) return 30;
+        if (command.Length == 2 && int.TryParse(command[1], NumberStyles.None, CultureInfo.InvariantCulture, out var duration))
+            return duration;
+        throw RoomError.BadRequest("invalid-duration");
+    }
+
+    private static void Status(LocalRoom room)
+    {
+        var status = room.TeacherStatus();
+        var phase = status.Phase switch
+        {
+            "lobby" => "候场",
+            "question-open" => "答题中",
+            "reveal" => "已揭晓",
+            _ => "已结算"
+        };
+        Console.WriteLine($"{phase} | 第 {status.Number}/{status.Count} 题 | 座位 {status.Seats} | 就绪 {status.Ready} | 已交卷 {status.Submitted}");
+    }
+
+    private static void Help() => Console.WriteLine(
+        "命令：status 查看 · open [秒] 开首题 · reveal 揭晓 · next [秒] 下一题/末题后结算 · quit 关闭。");
+}

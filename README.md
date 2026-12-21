@@ -11,3 +11,5 @@
 - 云端引擎验证：`tools/create-tuanjie-project.sh /absolute/path/to/Tuanjie`
   （需官方团结编辑器及有效许可；脚本不会安装、激活或覆盖现有项目）。
 - 已验证独立 .NET 规则与 HTTP 主机。团结工程尚未通过编辑器导入、Android 打包或接入游戏框架。
+
+- [老师电脑主机试点包与主持命令](docs/teacher-host.md)

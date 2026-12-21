@@ -1,7 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 
-internal sealed class RoomStreams(LocalRoom room)
+internal sealed class RoomStreams(LocalRoom room, CancellationToken shuttingDown)
 {
     private const string Protocol = "nova.v1";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -31,7 +31,7 @@ internal sealed class RoomStreams(LocalRoom room)
         try
         {
             using var socket = await context.WebSockets.AcceptWebSocketAsync(Protocol);
-            using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, shuttingDown);
             var reader = ReadClose(socket, stop);
             try
             {
