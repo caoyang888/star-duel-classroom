@@ -31,3 +31,7 @@
 6. 导入、框架启动、Android 构建和电视真机分别记录。编辑器导不进不阻塞无引擎代码，但不冒报 APK 或实机通过。优先存构建命令、首个失败摘要与版本；能发布的构建产物可放受控的 CI 工件库，避免 Git 和重复传输。
 
 **绝不提交**：许可证、令牌、签名文件、真实学生资料、引擎安装包、Unity 缓存、生成的 APK 和私密日志。保留可重建的源文件、依赖声明、工具版本、合成样例和测试。大型或授权不明的资源不上传这个公开分支。
+
+### 无引擎测试工具恢复
+
+若回收后 .NET 不在，使用 global.json 固定的 10.0.405。官方 Linux x64 安装包见 [微软下载页](https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/sdk-10.0.405-linux-x64-binaries-targz)，首次已在云端对照官方发布元数据验 SHA-512。把缓存放在工作区以外的持久工具盘；在只读 HOME 环境给 .NET 一个可写的 `HOME`、`DOTNET_CLI_HOME`、`XDG_RUNTIME_DIR` 和 `XDG_DATA_HOME`（不需要管理员权限）。运行命令见 [主机验收](host-smoke.md)，这条路不依赖团结。

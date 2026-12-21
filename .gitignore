@@ -13,3 +13,6 @@
 
 # Contains answer keys and may contain teacher-provided images.
 *.lesson.host.json
+
+/host/**/bin/
+/host/**/obj/

@@ -7,6 +7,7 @@
 - [一键恢复步骤与持续提交约定](docs/RECOVERY.md) · [当前进度与阻断](docs/STATUS.md)
 - [目录规范、导入规则和旧素材迁移](docs/assets.md) · [源素材约定](ContentSource/README.md)
 - [教师端课包导入工具](docs/teacher-lessons.md)
+- [独立 .NET 主机与两客户端验收](docs/host-smoke.md)
 - 云端引擎验证：`tools/create-tuanjie-project.sh /absolute/path/to/Tuanjie`
   （需官方团结编辑器及有效许可；脚本不会安装、激活或覆盖现有项目）。
-- 当前已建立最小项目骨架、资产结构和批处理导入入口，尚未导入、编译、打包或接入游戏框架。
+- 已验证独立 .NET 规则与 HTTP 主机。团结工程尚未通过编辑器导入、Android 打包或接入游戏框架。
