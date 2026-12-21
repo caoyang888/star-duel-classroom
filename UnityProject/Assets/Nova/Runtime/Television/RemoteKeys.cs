@@ -4,6 +4,20 @@ namespace Nova.Television
 {
     public enum RemoteKey { None, Up, Down, Left, Right, Confirm, Back, One, Two, Three, Four }
 
+    // Numeric values form the JNI contract with RemoteKeyPolicy.
+    public enum TvRemoteCapture { None = 0, Classroom = 1, BackOnly = 2 }
+
+    public static class TvRemoteRouting
+    {
+        public static TvRemoteCapture CaptureFor(RoomPhase? phase, bool showingExit)
+        {
+            if (!phase.HasValue) return TvRemoteCapture.None;
+            if (showingExit || phase == RoomPhase.Lobby || phase == RoomPhase.Results)
+                return TvRemoteCapture.BackOnly;
+            return TvRemoteCapture.Classroom;
+        }
+    }
+
     // Android KeyEvent values. The Activity adapter still needs device validation.
     public sealed class RemoteKeys
     {

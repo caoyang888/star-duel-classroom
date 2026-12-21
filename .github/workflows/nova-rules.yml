@@ -6,6 +6,8 @@ on:
     paths:
       - 'UnityProject/Assets/Nova/Runtime/Rules/**'
       - 'UnityProject/Assets/Nova/Runtime/Television/**'
+      - 'UnityProject/Assets/Nova/Runtime/TvPilot/**'
+      - 'android/tv-pilot/**'
       - 'Config/Generated/Client/**'
       - 'UnityProject/Assets/Nova/Content/Shared/Config/**'
       - 'tools/check-assets.py'
@@ -37,3 +39,8 @@ jobs:
       - run: python3 -B checks/check_tv_font.py && python3 -B checks/check_tv_export.py && python3 -B checks/check_tuanjie_framework.py
       - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
       - run: dotnet run --configuration Release --project checks/Nova.Television.Checks
+      - name: Verify Android remote routing (plain Java)
+        run: |
+          mkdir -p /tmp/nova-remote
+          javac --release 8 -d /tmp/nova-remote android/tv-pilot/RemoteKeyPolicy.java checks/android/RemoteKeyCheck.java
+          java -cp /tmp/nova-remote net.novaclassroom.tv.RemoteKeyCheck

@@ -11,12 +11,12 @@ public final class NovaTvActivity extends UnityPlayerActivity {
     private long epoch;
 
     // JNI call originates on Unity's C# thread; activate on Android's UI thread.
-    public void novaConfigureRemote(final String objectName, final long version, final boolean enabled) {
+    public void novaConfigureRemoteMode(final String objectName, final long version, final int capture) {
         runOnUiThread(() -> {
             if (version < epoch) return;
             epoch = version;
-            target = enabled ? objectName : null;
-            keys.setEnabled(enabled && target != null);
+            target = capture != RemoteKeyPolicy.NONE ? objectName : null;
+            keys.setMode(target != null ? capture : RemoteKeyPolicy.NONE);
         });
     }
 

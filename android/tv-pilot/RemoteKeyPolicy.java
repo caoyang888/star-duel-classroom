@@ -6,13 +6,15 @@ import java.util.Set;
 // Android KeyEvent numeric constants. Keep in sync with the C# contract test.
 final class RemoteKeyPolicy {
     static final int PASS = 0, SEND = 1, CONSUME = 2;
+    static final int NONE = 0, CLASSROOM = 1, BACK_ONLY = 2;
     private final Set<Integer> ownedDown = new HashSet<>();
     private final Set<Integer> forwardedDown = new HashSet<>();
-    private boolean enabled;
+    private int mode;
 
-    void setEnabled(boolean capture) {
-        enabled = capture;
-        if (!capture) forwardedDown.clear();
+    void setMode(int capture) {
+        // A mode/epoch change must not send an up into a different input owner.
+        forwardedDown.clear();
+        mode = capture;
     }
 
     void focusLost() {
@@ -25,13 +27,17 @@ final class RemoteKeyPolicy {
         if (!isClassroomKey(code)) return PASS;
         if (down) {
             if (ownedDown.contains(code)) return CONSUME;
-            if (!enabled || repeats != 0) return PASS;
+            if (!captures(code) || repeats != 0) return PASS;
             ownedDown.add(code);
             forwardedDown.add(code);
             return SEND;
         }
         if (!ownedDown.remove(code)) return PASS;
-        return forwardedDown.remove(code) && enabled ? SEND : CONSUME;
+        return forwardedDown.remove(code) && captures(code) ? SEND : CONSUME;
+    }
+
+    private boolean captures(int code) {
+        return mode == CLASSROOM || (mode == BACK_ONLY && code == 4);
     }
 
     private static boolean isClassroomKey(int code) {

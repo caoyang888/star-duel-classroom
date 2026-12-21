@@ -101,6 +101,17 @@ internal static class Program
             Expect(!NativeRemoteFrame.TryRead("17:24:1", 17, out _, out _, out _));
             Expect(!NativeRemoteFrame.TryRead("17:20:2", 17, out _, out _, out _));
         });
+        Case("lobby, results and exit dialog keep Unity directional focus, game keeps numeric input", () =>
+        {
+            Expect((int)TvRemoteCapture.None == 0 && (int)TvRemoteCapture.Classroom == 1 &&
+                (int)TvRemoteCapture.BackOnly == 2);
+            Expect(TvRemoteRouting.CaptureFor(null, false) == TvRemoteCapture.None);
+            Expect(TvRemoteRouting.CaptureFor(RoomPhase.Lobby, false) == TvRemoteCapture.BackOnly);
+            Expect(TvRemoteRouting.CaptureFor(RoomPhase.Results, false) == TvRemoteCapture.BackOnly);
+            Expect(TvRemoteRouting.CaptureFor(RoomPhase.QuestionOpen, true) == TvRemoteCapture.BackOnly);
+            Expect(TvRemoteRouting.CaptureFor(RoomPhase.QuestionOpen, false) == TvRemoteCapture.Classroom);
+            Expect(TvRemoteRouting.CaptureFor(RoomPhase.Reveal, false) == TvRemoteCapture.Classroom);
+        });
         Case("Android row digits, keypad, arrows, confirm and back", () =>
         {
             var keys = new RemoteKeys();

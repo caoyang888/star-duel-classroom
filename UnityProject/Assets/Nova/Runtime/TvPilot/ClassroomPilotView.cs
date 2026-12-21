@@ -89,14 +89,15 @@ namespace Nova.TvPilot
         {
             var view = connection?.View;
             var options = view?.Frame?.Snapshot;
-            bool nativeCapture = androidRemote.Capture(options != null && options.Phase != RoomPhase.Lobby &&
-                !exitOverlay.gameObject.activeSelf);
-            if (exitOverlay.gameObject.activeSelf)
+            var route = TvRemoteRouting.CaptureFor(options?.Phase, exitOverlay.gameObject.activeSelf);
+            bool nativeCapture = androidRemote.Capture(route);
+            if (!nativeCapture && connection != null)
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) Stay();
+                if (route == TvRemoteCapture.Classroom)
+                    PollKeys();
+                else if (route == TvRemoteCapture.BackOnly && Input.GetKeyDown(KeyCode.Escape))
+                    HandleBack();
             }
-            else if (!nativeCapture && connection != null && options != null && options.Phase != RoomPhase.Lobby)
-                PollKeys();
             view = connection?.View;
             var frame = view?.Frame;
             bool joined = frame != null;
@@ -114,10 +115,8 @@ namespace Nova.TvPilot
             }
             if (!ReferenceEquals(frame, lastFrame))
             {
-                var firstLobby = lastFrame == null && frame.Snapshot.Phase == RoomPhase.Lobby;
                 lastFrame = frame;
                 frameTime = Time.realtimeSinceStartupAsDouble;
-                if (firstLobby) EventSystem.current.SetSelectedGameObject(ready.gameObject);
             }
             var phase = frame.Snapshot.Phase;
             bool lobby = phase == RoomPhase.Lobby;
@@ -135,6 +134,8 @@ namespace Nova.TvPilot
             ready.interactable = lobby && view.State == LinkState.Live && !frame.Ready && !readyBusy;
             ready.GetComponentInChildren<Text>().text = frame.Ready ? "已就绪" : "确认就绪";
             leave.gameObject.SetActive(lobby || results);
+            if ((lobby || results) && !exitOverlay.gameObject.activeSelf)
+                EnsureRoomButtonFocus();
             for (int i = 0; i < choices.Length; i++)
             {
                 bool visible = showingQuestion && i < frame.ChoiceLabels.Count;
@@ -158,8 +159,33 @@ namespace Nova.TvPilot
 
         internal void OnPilotAndroidKey(int code, bool down)
         {
-            if (connection != null && !exitOverlay.gameObject.activeSelf && connection.OnAndroidKey(code, down, 0))
+            if (connection == null) return;
+            var route = TvRemoteRouting.CaptureFor(connection.View.Frame?.Snapshot.Phase,
+                exitOverlay.gameObject.activeSelf);
+            if (route == TvRemoteCapture.BackOnly)
+            {
+                if (down && RemoteKeys.Translate(code) == RemoteKey.Back) HandleBack();
+                return;
+            }
+            if (route == TvRemoteCapture.Classroom && connection.OnAndroidKey(code, down, 0))
                 AskLeave();
+        }
+
+        private void HandleBack()
+        {
+            if (exitOverlay.gameObject.activeSelf) Stay();
+            else if (connection != null) AskLeave();
+        }
+
+        private void EnsureRoomButtonFocus()
+        {
+            var events = EventSystem.current;
+            if (events == null) return;
+            var selected = events.currentSelectedGameObject;
+            if (selected == leave.gameObject || (ready.isActiveAndEnabled && ready.interactable &&
+                selected == ready.gameObject)) return;
+            events.SetSelectedGameObject(ready.isActiveAndEnabled && ready.interactable
+                ? ready.gameObject : leave.gameObject);
         }
 
         private void PollKeys()
@@ -292,8 +318,10 @@ namespace Nova.TvPilot
         {
             exitOverlay.gameObject.SetActive(false);
             connection?.ResetKeys();
-            EventSystem.current.SetSelectedGameObject(connection?.View.Frame?.Snapshot.Phase == RoomPhase.Lobby
-                ? ready.gameObject : null);
+            EventSystem.current.SetSelectedGameObject(null);
+            var phase = connection?.View.Frame?.Snapshot.Phase;
+            if (phase == RoomPhase.Lobby || phase == RoomPhase.Results)
+                EnsureRoomButtonFocus();
         }
 
         private void Leave() => lifetime?.Cancel();
@@ -332,6 +360,12 @@ namespace Nova.TvPilot
                 }
                 finally { if (imageLoad == load) imageLoad = null; }
             }
+        }
+
+        private static void HorizontalPair(Button left, Button right)
+        {
+            left.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = right };
+            right.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = left };
         }
 
         private void ClearIllustration()
@@ -418,6 +452,8 @@ namespace Nova.TvPilot
             Label(exitPanel, "Question", "离开当前课堂？", 50, .08f, .52f, .94f, .92f);
             stay = Action(exitPanel, "Stay", "继续课堂", .08f, .16f, .46f, .43f, Stay);
             leaveConfirm = Action(exitPanel, "Leave now", "确认离开", .55f, .16f, .92f, .43f, Leave);
+            HorizontalPair(ready, leave);
+            HorizontalPair(stay, leaveConfirm);
             stay.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = leaveConfirm };
             leaveConfirm.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = stay };
             exitOverlay.gameObject.SetActive(false);

@@ -10,24 +10,24 @@ namespace Nova.TvPilot
         private long epoch;
         private bool active;
         private bool tried;
-        private bool desired;
+        private TvRemoteCapture desired;
         private ClassroomPilotView owner;
 
         internal void Initialize(ClassroomPilotView view) => owner = view;
 
-        internal bool Capture(bool enabled)
+        internal bool Capture(TvRemoteCapture capture)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (tried && desired == enabled) return active;
+            if (tried && desired == capture) return active;
             tried = true;
-            desired = enabled;
+            desired = capture;
             epoch = ++sequence;
             try
             {
                 using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                    activity.Call("novaConfigureRemote", gameObject.name, epoch, enabled);
-                active = enabled;
+                    activity.Call("novaConfigureRemoteMode", gameObject.name, epoch, (int)capture);
+                active = capture != TvRemoteCapture.None;
                 owner.ResetPilotRemote();
             }
             catch (AndroidJavaException)
@@ -49,6 +49,6 @@ namespace Nova.TvPilot
             else owner.OnPilotAndroidKey(code, down);
         }
 
-        private void OnDisable() => Capture(false);
+        private void OnDisable() => Capture(TvRemoteCapture.None);
     }
 }

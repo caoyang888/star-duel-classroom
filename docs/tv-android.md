@@ -40,3 +40,9 @@ dotnet run -c Release --project checks/Nova.Television.Checks
 使用 [Noto CJK Sans2.004 的官方静态简中 Regular OTF（16.4 MB）](https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf)。同一文件可跨工作区复用；导出不自动下载。导出前验证字节数和固定 SHA-256，再复制到临时项目；编辑器将字体绑定到试点场景，字体不能导入时停止导出，不回退到设备字体生成 APK。许可和版权声明随游戏 StreamingAssets 分发。编辑器单独预览没有提供此字体时，仍可使用已有系统字体回退。
 
 云端可离线验证复制、许可和常用字符覆盖；字体是否进入 APK、电视中文是否清晰、实际题库的特殊字符覆盖和运行时内存，必须在真实构建和电视上核对。
+
+### 遥控器分阶段验收
+
+答题时直接按数字；揭晓时屏蔽多余的按键避免误操作。候场、结算和退出确认只由 Android 原生桥接管返回键，方向与确认交给 UI 焦点；长按返回不能连续打开和关闭弹窗。结算默认聚焦「离开课堂」，退出弹窗默认聚焦「继续课堂」。若替换新版 Activity，必须同时更新 Unity C# 桥（`novaConfigureRemoteMode`）；二者随同一 Gradle 脚本打包。
+
+真机验收：候场用遥控器就绪；结算方向/确认打开退出确认；保持返回键按下验证不连跳；释放再按返回应关闭确认并恢复焦点；回到答题验证 1–4 和多选确认。Java/C# 策略测试已覆盖按键归属、长按和阶段切换；原装遥控输入与原生 UI 焦点需上电视验证。
