@@ -25,3 +25,9 @@ python3 -B tools/check-gameframework-next.py /path/to/next
 ```
 
 工具从 Git 对象读源码，先复现原版，再运行补丁版。只有独立 C# 核心通过；.NET 10 对上游未使用的旧序列化构造方法仍有弃用警告。首次团结接入仍要单独测 Android IL2CPP 反射保留、YooAsset 内置资源与引用释放，再用 TV 原装遥控器走进房、答题、断线与退出。不能把这个检查点算作引擎通过。
+
+## 编辑器隔离试验包
+
+`python3 -B tools/check-gameframework-next.py /path/to/GameFramework-Next --stage-package /existing/parent/nova-next-core-check` 从锁定 Git 提交生成独立 UPM 本地包，只取核验过的纯 C# 核心源文件和 MIT 许可，应用已审计的退出修补，并在写出前用同一批源代码运行 .NET 回归。不会更改 NOVA 的包清单，也不会覆盖已有目录。使用团结的 Package Manager → Add package from disk，选该目录的 `package.json`，先在单独测试项目导入；这是 B02 的一项测试制品，不是完整框架的替代品。
+
+验证记录：同一上游提交重复生成结果逐文件一致；实际编译、事件处理、流程退出和重启通过。团结尚未运行本地包导入、UI 生命周期、YooAsset 和 IL2CPP。
