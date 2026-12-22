@@ -236,17 +236,37 @@ namespace Nova.Television
             }
             if (ticket == null || attempt.Token.IsCancellationRequested) return null;
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop, attempt.Token);
-            try
+            for (var retry = 0; retry < 2; retry++)
             {
-                var bytes = await link.FetchImageAsync(seat, ticket.ImageId, linked.Token).ConfigureAwait(false);
-                lock (gate) return !linked.IsCancellationRequested && session.AcceptImage(ticket) ? bytes : null;
+                lock (gate)
+                    if (current != attempt || linked.IsCancellationRequested || !session.AcceptImage(ticket)) return null;
+                try
+                {
+                    var bytes = await link.FetchImageAsync(seat, ticket.ImageId, linked.Token).ConfigureAwait(false);
+                    lock (gate) return !linked.IsCancellationRequested && session.AcceptImage(ticket) ? bytes : null;
+                }
+                catch (HostStatusException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    lock (gate) Expire(attempt);
+                    return null;
+                }
+                catch (Exception e) when (retry == 0 && !linked.IsCancellationRequested && CanRetryImage(e))
+                {
+                    // A one-off timeout must not leave the illustration blank for the entire question.
+                    try { await Task.Delay(250, linked.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { return null; }
+                }
+                catch (Exception e) when (NetworkFailure(e)) { return null; }
             }
-            catch (HostStatusException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
-            {
-                lock (gate) Expire(attempt);
-                return null;
-            }
-            catch (Exception e) when (NetworkFailure(e)) { return null; }
+            return null;
+        }
+
+        private static bool CanRetryImage(Exception e)
+        {
+            if (e is HostStatusException response)
+                return response.StatusCode == HttpStatusCode.RequestTimeout || (int)response.StatusCode >= 500;
+            return e is HttpRequestException || e is OperationCanceledException ||
+                (e is IOException && !(e is InvalidDataException));
         }
 
         private async Task SendBallotAsync(Attempt attempt, BallotCommand command)

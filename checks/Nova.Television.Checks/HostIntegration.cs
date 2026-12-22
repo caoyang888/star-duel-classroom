@@ -263,6 +263,34 @@ internal static class HostIntegration
             await Admin<AdminRound>(admin, "reveal", "{}", ct);
             await Until(() => left.View.Frame.Score == 10 && right.View.Frame.Score == 0, ct);
             Check(TvScreenText.Status(left.View).Contains("本题得分 10"), "revealed score displayed");
+            var nextId = l.Frame.Snapshot.RoundId;
+            for (var number = 2; number <= 4; ++number)
+            {
+                var opened = await Admin<AdminRound>(admin, "next",
+                    "{\"afterRoundId\":\"" + nextId + "\",\"seconds\":45}", ct);
+                nextId = opened.Id;
+                if (number < 4) await Admin<AdminRound>(admin, "reveal", "{}", ct);
+            }
+            await Until(() => left.View.Frame.QuestionNumber == 4 && right.View.Frame.QuestionNumber == 4, ct);
+            var imageView = left.View;
+            var imageQuestion = imageView.Frame;
+            using (var canceled = new CancellationTokenSource())
+            {
+                canceled.Cancel();
+                Check(await left.LoadImageAsync(imageQuestion, canceled.Token) == null && leftWire.Images == 0,
+                    "canceled question view sends no request");
+            }
+            var image = await left.LoadImageAsync(imageQuestion, ct);
+            Check(image?.Length > 33 && UInt32Network(image, 16) == 1920 && UInt32Network(image, 20) == 1080 &&
+                leftWire.Images == 2 && left.View.Generation == imageView.Generation,
+                "first image timeout recovers from real host with no seat reconnect");
+            Check(await right.LoadImageAsync(right.View.Frame, ct) == null && rightWire.Images == 2 &&
+                right.View.CanAnswer, "persistent image outage stops after retry without breaking answer input");
+            await Admin<AdminRound>(admin, "reveal", "{}", ct);
+            await Admin<AdminRound>(admin, "next", "{\"afterRoundId\":\"" + nextId + "\",\"seconds\":45}", ct);
+            await Until(() => left.View.Frame.Snapshot.Phase == RoomPhase.Results, ct);
+            Check(await left.LoadImageAsync(imageQuestion, ct) == null && leftWire.Images == 2,
+                "no fetching an old illustration after the last question");
             Check(left.OnAndroidKey(4, true, 0), "leave confirmation intent");
         }
         finally
@@ -272,7 +300,7 @@ internal static class HostIntegration
         }
         Check(left.View.State == LinkState.Idle && right.View.State == LinkState.Idle &&
             left.View.Frame == null && right.View.Frame == null, "leave cleared classroom views");
-        Console.WriteLine("PASS controller drove hardware-key mapping, automatically reconnected both real clients, reused seats and cleared on leave");
+        Console.WriteLine("PASS controller drove hardware-key mapping, automatically reconnected both real clients, retried interrupted illustration once, reused seats and cleared on leave");
     }
 
     private static async Task Until(Func<bool> test, CancellationToken ct)
@@ -292,6 +320,7 @@ internal static class HostIntegration
         private BallotCommand first;
         private int submits;
         private int streams;
+        private int images;
 
         internal DropFirstBallot(IPlayerLink wire, bool afterDelivery)
         {
@@ -299,6 +328,7 @@ internal static class HostIntegration
             this.afterDelivery = afterDelivery;
         }
 
+        internal int Images => Volatile.Read(ref images);
         internal int Submits => Volatile.Read(ref submits);
         internal bool ReusedExactly { get; private set; }
 
@@ -324,7 +354,13 @@ internal static class HostIntegration
             }
             public void Dispose() => wire.Dispose();
         }
-        public Task<byte[]> FetchImageAsync(TvSeat seat, string id, CancellationToken ct) => wire.FetchImageAsync(seat, id, ct);
+        public Task<byte[]> FetchImageAsync(TvSeat seat, string id, CancellationToken ct)
+        {
+            var number = Interlocked.Increment(ref images);
+            if (number <= (afterDelivery ? 2 : 1))
+                throw new TaskCanceledException("Synthetic illustration timeout.");
+            return wire.FetchImageAsync(seat, id, ct);
+        }
 
         public async Task<SubmitReceipt> SubmitAsync(TvSeat seat, BallotCommand ballot, CancellationToken ct)
         {
