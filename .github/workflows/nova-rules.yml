@@ -60,7 +60,7 @@ jobs:
       - name: Rehearse live classroom, reconnect and host restart
         if: ${{ github.event.repository.private == false }}
         run: |
-          python3 -m pip install -r tools/requirements-assets.txt
+          python3 -m pip install -r tools/requirements-assets.txt -r checks/requirements-events.txt
           dotnet build host/Nova.Host --configuration Release
           python3 -B checks/check_tv_host.py
           python3 -B checks/check_stage_modes.py
