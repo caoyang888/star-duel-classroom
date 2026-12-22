@@ -46,6 +46,7 @@ jobs:
       - run: dotnet run --configuration Release --project checks/Nova.Rules.Checks
       - run: dotnet build --configuration Release checks/Nova.Television.ApiCompatibility
       - run: dotnet run --configuration Release --project checks/Nova.Television.Checks
+      - run: dotnet run --configuration Release --project checks/Nova.Host.Checks
       - name: Verify Android remote routing (plain Java)
         run: |
           mkdir -p /tmp/nova-remote

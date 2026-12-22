@@ -11,7 +11,7 @@ internal sealed class LocalRoom
     private readonly Dictionary<string, Seat> credentials = new(StringComparer.Ordinal);
     private readonly Lesson lesson;
     private readonly ClassroomSettings rules;
-    private readonly IClassroomStage stage;
+    private readonly StageBoundary stage;
     internal int DefaultRoundSeconds => rules.DefaultRoundSeconds;
     internal int MinSeats => rules.MinSeats;
     private QuizRound round;
@@ -56,7 +56,7 @@ internal sealed class LocalRoom
     {
         this.lesson = lesson;
         this.rules = rules;
-        this.stage = stage;
+        this.stage = new StageBoundary(stage);
     }
 
     internal object Join(string code)

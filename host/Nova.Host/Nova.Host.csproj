@@ -5,6 +5,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Nova.Host.Checks" />
     <Compile Include="../../Config/Generated/HostCode/**/*.cs" Link="Config/%(RecursiveDir)%(Filename)%(Extension)" />
     <Content Include="../../Config/Generated/Host/classroom_tbhostrules.json"
              Link="config/classroom_tbhostrules.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Nova.Host.Stage;
 
 // Only finalized classroom results cross this boundary. No answers, credentials, timers or input ports.
@@ -10,6 +12,42 @@ internal interface IClassroomStage
 {
     void OnRoundRevealed(IReadOnlyList<RevealedSeat> seats);
     object Snapshot(string seatId, bool showingReveal);
+}
+
+// Room mutations and projections are serialized by LocalRoom. A failed stage is retired for
+// the remainder of the room so that partially updated effects are never reused.
+internal sealed class StageBoundary(IClassroomStage initial)
+{
+    private IClassroomStage current = initial;
+
+    internal void OnRoundRevealed(IReadOnlyList<RevealedSeat> seats)
+    {
+        try { current?.OnRoundRevealed(seats); }
+        catch (Exception error) when (error is not OutOfMemoryException) { Disable("reveal", error); }
+    }
+
+    internal JsonElement? Snapshot(string seatId, bool showingReveal)
+    {
+        try
+        {
+            var stage = current?.Snapshot(seatId, showingReveal);
+            // Materialize the optional payload inside the guard, not later when ASP.NET writes the answer.
+            return stage == null ? null : JsonSerializer.SerializeToElement(stage, JsonSerializerOptions.Web);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Disable("snapshot", error);
+            return null;
+        }
+    }
+
+    private void Disable(string operation, Exception error)
+    {
+        current = null;
+        // Do not copy stage-controlled exception messages or seat information into the teacher log.
+        try { Console.Error.WriteLine($"[NOVA] Optional stage disabled for this room ({operation}: {error.GetType().Name})."); }
+        catch (IOException) { } // A broken diagnostic sink must not fail the classroom either.
+    }
 }
 
 internal static class ClassroomStage
