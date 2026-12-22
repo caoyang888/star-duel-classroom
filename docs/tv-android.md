@@ -31,6 +31,15 @@ dotnet run -c Release --project checks/Nova.Television.Checks
 从仓库根目录运行 `python3 -B tools/export-tv-pilot.py /absolute/path/to/Tuanjie artifacts/tv-debug --font /absolute/path/to/NotoSansCJKsc-Regular.otf`。需要 Python 3.12+、锁定版本的团结和 Android 模块；`artifacts` 必须已存在，`tv-debug` 不得已存在。脚本只导出已提交的工程，在临时副本生成场景，不改主工作区的 Assets、设置或缓存。保留来源提交、团结导出日志与接好遥控器的 Gradle 工程。用 Android Studio 打开生成的 `gradle/` 后仍需构建调试 APK、安装并用原装遥控器验证。此命令还没有在合资格的团结节点运行通过。
 
 
+### Gradle 产出 APK 后先查包
+
+```bash
+python3 -B tools/check-tv-apk.py /path/to/launcher-debug.apk --apkanalyzer /path/to/android-sdk/cmdline-tools/latest/bin/apkanalyzer
+```
+
+用构建机的 [Android SDK APK Analyzer](https://developer.android.com/tools/apkanalyzer) 读取成品的清单和 DEX，不拿导出前 XML 代替。检查合并后唯一的电视入口、横屏入口类对应的遥控器代码、启动图引用、无触屏要求、网络权限和调试明文设置。通过后把产物 SHA-256 和导出目录的 `source-commit.txt` 一起记录；检查不负责验证签名、ABI、字体显示、IL2CPP 或框架运行。安装后从电视主界面而非 ADB 启动，再按下方遥控器用例跑完；另记机型、系统和固件、Noto 字体显示及舞台效果。
+目前这个检查只通过模拟分析器的回归，没有实际 APK。
+
 ### IL2CPP 的保留清单
 
 电视端 JSON 通过反射绑定 DTO，`Runtime/Television/link.xml` 只保留协议和主题表的具体契约，不保留整个程序集。纯 C# 回归按编译后的 `DataContract` 集合检查覆盖，缺项或重复项会失败。JNI 入口继续使用 `[Preserve]`。这不代替 IL2CPP 真机验证，首次构建后要实际检查进房、推送、交卷、揭晓、主题与遥控消息。
