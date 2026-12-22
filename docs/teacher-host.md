@@ -27,7 +27,7 @@ Start-Nova.cmd --pilot-seat 192.168.1.42 48110 YOUR_ROOM_CODE
 
 ## Windows 自动验收包
 
-GitHub Actions 的 **NOVA Windows Teacher Host** 在 Windows runner 用含中文和空格的合成课包路径启动解压后的 `Start-Nova.cmd`，实测候场、开题、判分和退出，成功才上传该次参与测试的 ZIP。有成功运行时在该次运行的 Artifacts 查找 `nova-windows-teacher-host`，保存 5 天。这只验证 Windows 回环，不代表实际教室网络、防火墙或电视已经通过。
+GitHub Actions 的 **NOVA Windows Teacher Host** 在 Windows runner 用含中文和空格的合成课包路径启动解压后的 `Start-Nova.cmd`，实测候场、开题、判分和退出，成功才上传该次参与测试的 ZIP、同次验收合成课包及 [联调速查](tv-pilot-quickstart.md)。有成功运行时在该次运行的 Artifacts 查找 `nova-windows-teacher-host`，保存 5 天。这只验证 Windows 回环，不代表实际教室网络、防火墙或电视已经通过。
 
 ## 重新打包与验证
 

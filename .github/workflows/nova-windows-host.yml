@@ -17,6 +17,7 @@ on:
       - 'tools/package-teacher-host.py'
       - 'tools/requirements-assets.txt'
       - 'docs/teacher-host.md'
+      - 'docs/tv-pilot-quickstart.md'
       - 'global.json'
       - '.github/workflows/nova-windows-host.yml'
 
@@ -50,12 +51,16 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path artifacts | Out-Null
-          python -B checks/check_teacher_host_bundle.py --bundle artifacts/Nova-Teacher-Host.zip
+          python -B checks/check_teacher_host_bundle.py --bundle artifacts/Nova-Teacher-Host.zip --sample artifacts/Nova-Pilot.lesson.host.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-FileHash artifacts/Nova-Teacher-Host.zip -Algorithm SHA256 | Format-List
+          Copy-Item docs/tv-pilot-quickstart.md artifacts/QUICKSTART.md
+          Get-FileHash artifacts/Nova-Teacher-Host.zip, artifacts/Nova-Pilot.lesson.host.json -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: nova-windows-teacher-host
-          path: artifacts/Nova-Teacher-Host.zip
+          path: |
+            artifacts/Nova-Teacher-Host.zip
+            artifacts/Nova-Pilot.lesson.host.json
+            artifacts/QUICKSTART.md
           if-no-files-found: error
           retention-days: 5

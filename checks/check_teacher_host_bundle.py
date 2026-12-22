@@ -18,7 +18,10 @@ from websockets.sync.client import connect
 from check_host import ROOT, http, ports
 
 
-def check(output=None):
+def check(output=None, sample=None):
+    if sample is not None and (sample.exists() or not sample.parent.is_dir() or
+                               not sample.name.endswith(".lesson.host.json")):
+        raise ValueError("Sample output must be a new .lesson.host.json under an existing folder.")
     dotnet = os.getenv("DOTNET", "dotnet")
     with tempfile.TemporaryDirectory(prefix="NOVA 教师试点 ") as work:
         work = Path(work)
@@ -165,10 +168,16 @@ def check(output=None):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=3)
+        if sample is not None:
+            # Only publish the repository-controlled fixture from this successful rehearsal.
+            with sample.open("xb") as destination:
+                destination.write(lesson.read_bytes())
         print("PASS extracted teacher bundle: lobby cleanup, active-seat preservation, operator controls, pilot seat, score isolation and bounded shutdown")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, help="Keep the exact tested ZIP at this path.")
-    check(parser.parse_args().bundle)
+    parser.add_argument("--sample", type=Path, help="Keep the exact tested synthetic lesson after success.")
+    args = parser.parse_args()
+    check(args.bundle, args.sample)
