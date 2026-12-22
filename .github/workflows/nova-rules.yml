@@ -63,3 +63,4 @@ jobs:
           python3 -m pip install -r tools/requirements-assets.txt
           dotnet build host/Nova.Host --configuration Release
           python3 -B checks/check_tv_host.py
+          python3 -B checks/check_stage_modes.py

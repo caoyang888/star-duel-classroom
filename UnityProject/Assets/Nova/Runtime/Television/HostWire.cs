@@ -37,6 +37,7 @@ namespace Nova.Television
         public int Streak { get; }
         public StageCue Cue { get; }
         public bool HasStage { get; }
+        public int? TugPosition { get; }
         public bool HasReview { get; }
         public System.Collections.Generic.IReadOnlyList<string> CorrectChoiceIds { get; } = Array.Empty<string>();
         public System.Collections.Generic.IReadOnlyList<string> SubmittedChoiceIds { get; } = Array.Empty<string>();
@@ -73,7 +74,12 @@ namespace Nova.Television
                     HasReview = true;
                 }
             }
-            if (q.Stage != null && q.Stage.Charge >= 0 && q.Stage.Charge <= 2 && q.Stage.Streak >= 0)
+            if (q.Stage?.Kind == "tug")
+            {
+                if (q.Stage.Position.HasValue && q.Stage.Position.Value >= -5 && q.Stage.Position.Value <= 5)
+                    TugPosition = q.Stage.Position.Value;
+            }
+            else if (q.Stage != null && string.IsNullOrEmpty(q.Stage.Kind) && q.Stage.Charge >= 0 && q.Stage.Charge <= 2 && q.Stage.Streak >= 0)
             {
                 HasStage = true;
                 Charge = q.Stage.Charge;
@@ -170,6 +176,8 @@ namespace Nova.Television
     }
     [DataContract] internal sealed class WireStage
     {
+        [DataMember(Name = "kind")] public string Kind { get; set; }
+        [DataMember(Name = "position")] public int? Position { get; set; }
         [DataMember(Name = "charge")] public int Charge { get; set; }
         [DataMember(Name = "streak")] public int Streak { get; set; }
         [DataMember(Name = "cue")] public string Cue { get; set; }

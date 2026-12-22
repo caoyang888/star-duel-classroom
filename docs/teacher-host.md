@@ -25,6 +25,10 @@ Start-Nova.cmd --pilot-seat 192.168.1.42 48110 YOUR_ROOM_CODE
 
 把 `YOUR_ROOM_CODE` 换成实际的 12 位房间码。命令只新增一个已就绪的试点席，打印公开座位号后退出；试点席不会答题。不要重复运行。电视从同一局域网手输地址和房间码，进房后点就绪；老师确认 `status` 显示两席且均就绪，再执行 `open 30`。用电视原装遥控器选答、揭晓看分、断网重连。结算时将试点席的零分和未答统计排除在真机结果之外；这不等同于验证了两台电视。开题前可用 `remove s2` 清掉试点席（实际编号以输出为准）。
 
+## 选择舞台（试点）
+
+开启主机前在同一 CMD 执行 \`set NOVA_STAGE_MODE=tug\` 使用拔河，\`set NOVA_STAGE_MODE=none\` 无舞台，\`set NOVA_STAGE_MODE=classic\` 或清除变量恢复经典三格蓄力。设置只影响这次主机启动和当前 CMD，不改教师课包。拔河按稳定席位顺序交替分左右队，每题揭晓后比较本题两队答对比例，比例更高的一方拉一格，最多五格；共享绳位置不是课堂成绩。试点不支持房中途切换、操控移动或由舞台决定课程输赢。
+
 ## Windows 自动验收包
 
 GitHub Actions 的 **NOVA Windows Teacher Host** 在 Windows runner 用含中文和空格的合成课包路径启动解压后的 `Start-Nova.cmd`，实测候场、开题、判分和退出，成功才上传该次参与测试的 ZIP、同次验收合成课包及 [联调速查](tv-pilot-quickstart.md)。有成功运行时在该次运行的 Artifacts 查找 `nova-windows-teacher-host`，保存 5 天。这只验证 Windows 回环，不代表实际教室网络、防火墙或电视已经通过。

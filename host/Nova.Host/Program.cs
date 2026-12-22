@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Nova.Host.Stage;
 
 if (args is ["--list-network"]) return TeacherConsole.ListNetwork();
 if (args.Length > 0 && args[0] == "--pilot-seat") return await PilotSeat.RunAsync(args);
@@ -45,8 +46,11 @@ catch (Exception e) when (e is IOException or JsonException or UnauthorizedAcces
     Console.Error.WriteLine("无法加载课堂规则表。请恢复导表生成的 config/classroom_tbhostrules.json。");
     return 65;
 }
+IClassroomStage stage;
+try { stage = ClassroomStage.Create(Environment.GetEnvironmentVariable("NOVA_STAGE_MODE")); }
+catch (ArgumentException e) { Console.Error.WriteLine(e.Message); return 64; }
 LocalRoom local;
-try { local = new LocalRoom(Lesson.Load(teacher ? args[1] : args[0]), rules); }
+try { local = new LocalRoom(Lesson.Load(teacher ? args[1] : args[0]), rules, stage); }
 catch (Exception e) when (teacher && (e is IOException or UnauthorizedAccessException or
     System.Text.Json.JsonException or ArgumentException or InvalidDataException))
 {

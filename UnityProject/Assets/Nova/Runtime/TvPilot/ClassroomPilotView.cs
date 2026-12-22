@@ -36,14 +36,8 @@ namespace Nova.TvPilot
         private bool ownsFont;
         private RectTransform joinPanel, gamePanel;
         private InputField hostField, portField, codeField;
-        private Text connectionStatus, heading, prompt, progress, countdown, stageStatus;
-        private readonly DuelCueGate duelCues = new DuelCueGate();
-        private readonly Image[] chargeSegments = new Image[3];
-        private RectTransform chargeGauge;
-        private double pulseEnd;
-        private StageCue activePulse;
-        private TvSnapshot pulseSnapshot;
-        private long pulseGeneration;
+        private Text connectionStatus, heading, prompt, progress, countdown;
+        private PilotStageSlot stageSlot;
         private readonly Text[] choices = new Text[4];
         private Button ready, enter, submitChoice, leave, search;
         private readonly Button[] foundButtons = new Button[3];
@@ -114,7 +108,7 @@ namespace Nova.TvPilot
             search.interactable = connection == null && discovery == null;
             if (foundRooms.Count > 0 && Time.realtimeSinceStartupAsDouble > searchExpires) HideRoomResults();
             connectionStatus.text = error ?? TvScreenText.Status(view);
-            UpdateDuelFeedback(frame, view?.Generation ?? -1, view?.State == LinkState.Live);
+            stageSlot.Render(frame, view?.Generation ?? -1, view?.State == LinkState.Live);
             if (frame == null)
             {
                 lastFrame = null;
@@ -160,42 +154,6 @@ namespace Nova.TvPilot
             if (submitChoice.gameObject.activeSelf)
                 submitChoice.GetComponent<Image>().color = view.Focus == frame.ChoiceLabels.Count ? Focus : Panel;
             UpdateImage(view.State == LinkState.Live && showingQuestion ? frame : null, view.Generation);
-        }
-
-        private void UpdateDuelFeedback(PlayerFrame frame, long generation, bool live)
-        {
-            var cue = duelCues.Observe(frame, generation, live);
-            var text = TvScreenText.Stage(frame);
-            stageStatus.text = text;
-            bool visible = text.Length > 0;
-            chargeGauge.gameObject.SetActive(visible);
-            var now = Time.realtimeSinceStartupAsDouble;
-            var snapshot = frame?.Snapshot;
-            if (!live || snapshot?.Phase != RoomPhase.Reveal || pulseGeneration != generation ||
-                pulseSnapshot?.RoomId != snapshot.RoomId || pulseSnapshot?.SeatId != snapshot.SeatId ||
-                pulseSnapshot?.RoundId != snapshot.RoundId)
-            {
-                pulseEnd = 0;
-                activePulse = StageCue.None;
-                pulseSnapshot = null;
-            }
-            if (cue == StageCue.Hit || cue == StageCue.Ultimate)
-            {
-                activePulse = cue;
-                pulseSnapshot = snapshot;
-                pulseGeneration = generation;
-                pulseEnd = now + (cue == StageCue.Ultimate ? .85 : .42);
-            }
-            stageStatus.color = Ink;
-            if (!visible) return;
-            var pulse = Mathf.Clamp01((float)((pulseEnd - now) / .85));
-            var accent = activePulse == StageCue.Ultimate ? Focus : Selected;
-            stageStatus.color = Color.Lerp(Ink, accent, pulse);
-            for (int i = 0; i < chargeSegments.Length; i++)
-            {
-                var baseColor = i < frame.Charge ? Selected : Panel;
-                chargeSegments[i].color = Color.Lerp(baseColor, accent, pulse);
-            }
         }
 
         internal void ResetPilotRemote() => connection?.ResetKeys();
@@ -466,15 +424,7 @@ namespace Nova.TvPilot
             heading = Label(gamePanel, "Stage", "", 58, 0, .84f, .49f, 1);
             progress = Label(gamePanel, "Score and progress", "", 30, 0, .73f, .52f, .85f);
             countdown = Label(gamePanel, "Countdown", "", 40, .78f, .86f, 1, 1);
-            stageStatus = Label(gamePanel, "Duel feedback", "", 32, .53f, .76f, 1, .85f);
-            stageStatus.alignment = TextAnchor.MiddleRight;
-            chargeGauge = Layer(gamePanel, "Duel charge gauge", .79f, .739f, 1, .754f);
-            for (int i = 0; i < chargeSegments.Length; i++)
-            {
-                chargeSegments[i] = Layer(chargeGauge, "Charge slot " + (i + 1),
-                    i / 3f, 0, (i + .90f) / 3f, 1).gameObject.AddComponent<Image>();
-                chargeSegments[i].raycastTarget = false;
-            }
+            stageSlot = new PilotStageSlot(gamePanel, Layer, Label, Ink, Panel, Focus, Selected);
             prompt = Label(gamePanel, "Question", "", 46, 0, .55f, 1, .73f);
             var artBox = Layer(gamePanel, "Image bounds", 0, .03f, .46f, .54f);
             illustration = Layer(artBox, "Question image", 0, 0, 1, 1).gameObject.AddComponent<RawImage>();

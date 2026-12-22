@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Nova.Rules;
+using Nova.Host.Stage;
 
 internal sealed class LocalRoom
 {
@@ -10,6 +11,7 @@ internal sealed class LocalRoom
     private readonly Dictionary<string, Seat> credentials = new(StringComparer.Ordinal);
     private readonly Lesson lesson;
     private readonly ClassroomSettings rules;
+    private readonly IClassroomStage stage;
     internal int DefaultRoundSeconds => rules.DefaultRoundSeconds;
     internal int MinSeats => rules.MinSeats;
     private QuizRound round;
@@ -36,34 +38,25 @@ internal sealed class LocalRoom
         if (round is not { Revealed: false } || !round.TryReveal(now, early))
             return;
         var scores = round.GetFinalScores();
+        var results = new List<RevealedSeat>(credentials.Count);
         foreach (var seat in credentials.Values)
         {
-            int points = scores[seat.Id];
+            var points = scores[seat.Id];
             seat.TotalScore += points;
-            if (!seat.Submitted)
-                seat.StageCue = "unanswered";
-            else if (points == 0)
-            {
-                seat.Streak = 0;
-                seat.StageCue = "miss";
-            }
-            else
-            {
-                seat.Hits++;
-                seat.Streak++;
-                seat.StageCue = seat.Charge == 0 ? "ultimate" : "hit";
-            }
+            results.Add(new RevealedSeat(seat.Id, seat.Submitted, points));
         }
+        stage.OnRoundRevealed(results);
         Advance();
     }
 
     internal string RoomId { get; } = Guid.NewGuid().ToString("N");
     internal string Code { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
 
-    internal LocalRoom(Lesson lesson, ClassroomSettings rules)
+    internal LocalRoom(Lesson lesson, ClassroomSettings rules, IClassroomStage stage)
     {
         this.lesson = lesson;
         this.rules = rules;
+        this.stage = stage;
     }
 
     internal object Join(string code)
@@ -253,7 +246,7 @@ internal sealed class LocalRoom
                 protocolVersion = 1, roomId = RoomId, revision, seatId = seat.Id, seat.Ready, seat.Submitted, phase,
                 roundId = round?.Id, remainingMs = remaining, question = finished ? null : round?.GetQuestion(), score, totalScore = seat.TotalScore,
                 questionNumber = questionIndex + 1, questionCount = lesson.Questions.Length,
-                stage = new { seat.Charge, seat.Streak, cue = phase == "reveal" ? seat.StageCue : null },
+                stage = stage.Snapshot(seat.Id, phase == "reveal"),
                 review = phase == "reveal" ? round.GetReview(seat.Id) : null,
                 imageId = round == null || finished ? null : lesson.Questions[questionIndex].ImageId
             };
@@ -274,10 +267,6 @@ internal sealed class LocalRoom
         internal bool Ready { get; set; }
         internal bool Submitted { get; set; }
         internal int TotalScore { get; set; }
-        internal int Hits { get; set; }
-        internal int Streak { get; set; }
-        internal int Charge => Hits % 3;
-        internal string StageCue { get; set; }
     }
 }
 

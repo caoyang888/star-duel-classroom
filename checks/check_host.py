@@ -70,9 +70,9 @@ def exercise(player, admin, admin_token):
 
 
 @contextmanager
-def running_host(lesson, player, admin, admin_token, log_path):
+def running_host(lesson, player, admin, admin_token, log_path, *, stage_mode="classic"):
     env = {**os.environ, "NOVA_ADMIN_TOKEN": admin_token, "NOVA_PLAYER_BIND": "127.0.0.1",
-           "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin)}
+           "NOVA_PLAYER_PORT": str(player), "NOVA_ADMIN_PORT": str(admin), "NOVA_STAGE_MODE": stage_mode}
     with log_path.open("w+") as log:
         # Use the same managed DLL as the Windows bundle.
         assembly = ROOT / "host/Nova.Host/bin/Release/net10.0/Nova.Host.dll"

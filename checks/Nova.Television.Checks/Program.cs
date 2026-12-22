@@ -61,6 +61,23 @@ internal static class Program
             Expect(gate.Observe(Frame("question-open", 15, "q3", "s2"), 2, true) == StageCue.None);
             Expect(gate.Observe(Frame("reveal", 16, "q3", "s2"), 2, true) == StageCue.Ultimate);
         });
+        Case("tug and unknown stage snapshots preserve classroom facts", () =>
+        {
+            PlayerFrame Read(string kind, int? position) => new PlayerFrame(new WireSnapshot
+            {
+                Phase = "reveal", RoomId = "r1", SeatId = "s1", RoundId = "q1",
+                TotalScore = 10, Score = 10,
+                Stage = kind == null ? null : new WireStage { Kind = kind, Position = position }
+            });
+            Expect(Read("tug", -3).TugPosition == -3 && !Read("tug", -3).HasStage);
+            Expect(Read("tug", 6).TugPosition == null && Read("tug", null).TugPosition == null);
+            foreach (var kind in new[] { null, "tug", "future-stage" })
+            {
+                var frame = Read(kind, 3);
+                Expect(frame.Score == 10 && frame.TotalScore == 10 && frame.Snapshot.Phase == RoomPhase.Reveal);
+                if (kind != "tug") Expect(frame.TugPosition == null);
+            }
+        });
         Case("two Luban palettes for the same mode and an unknown override falls back", () =>
         {
             var palettes = Exported("theme");
