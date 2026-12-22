@@ -74,6 +74,8 @@
 
 - A03/C02：Windows 试点包流水线保留同次测试的四题合成课包并附联调速查，不用 Python 或真实教师数据即可准备单电视联调。主机包与合成课包仍分开；真实 APK 和跨设备验收未完成。
 
+- C01：纯 C# 电视传输与状态层、课堂规则以 .NET Standard 2.1 / C# 8 独立编译，0 警告 / 0 错误，并纳入 CI。仅验证标准 API，不包含 UnityEngine 视图、Android 运行时、IL2CPP 或真机。
+
 ## 下一步
 1. 用团结与 Android 工具链验证试点场景、题图、导出、APK 及原装遥控器；独立推进 GameFramework-Next 兼容性审查，和真实资源 ID/主题表关联；教师课包继续独立。
 2. 在持久化 Linux 节点验证空项目导入与空 Android APK；锁定 Android 模块与工具链。
