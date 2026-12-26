@@ -39,22 +39,33 @@ def stage_font(project, font, notice):
     )
 
 
-def run(editor, output, font):
+def select_source(committed_only):
+    dirty = subprocess.check_output(
+        ["git", "status", "--porcelain", "--", "UnityProject", "android", "tools",
+         "ContentSource/Noto-CJK-OFL.txt"], cwd=ROOT, text=True)
+    if dirty and not committed_only:
+        raise ValueError("Commit intended changes or use --committed-only to export HEAD without local changes.")
+    if dirty:
+        print("Exporting committed HEAD only; local changes will NOT be included or modified.", file=sys.stderr)
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
+    return head
+
+
+def run(editor, output, font, committed_only=False):
     font = checked_font(font)
     editor = editor.resolve(strict=True)
     output = output.absolute()
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
         raise ValueError("Use a new output directory under an existing parent.")
-    if subprocess.check_output(["git", "status", "--porcelain", "--", "UnityProject", "android", "tools", "ContentSource/Noto-CJK-OFL.txt"],
-                               cwd=ROOT).strip():
-        raise ValueError("Commit intended UnityProject, Android and tool changes before exporting.")
-    expected = (ROOT / "UnityProject/ProjectSettings/ProjectVersion.txt").read_text().splitlines()[0].split(": ", 1)[1]
+    head = select_source(committed_only)
+    expected = subprocess.check_output(
+        ["git", "show", f"{head}:UnityProject/ProjectSettings/ProjectVersion.txt"],
+        text=True, cwd=ROOT).splitlines()[0].split(": ", 1)[1]
     version = subprocess.check_output([editor, "-version"], text=True, timeout=60)
     if expected not in version.splitlines():
         raise ValueError(f"Expected Tuanjie {expected}; got {version.strip()}.")
 
     output.mkdir()
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     (output / "source-commit.txt").write_text(head + "\n", encoding="ascii")
     notice = subprocess.check_output(
         ["git", "show", f"{head}:ContentSource/Noto-CJK-OFL.txt"], cwd=ROOT
@@ -63,7 +74,7 @@ def run(editor, output, font):
     gradle = output / "gradle"
     with tempfile.TemporaryDirectory(prefix="nova-tv-") as temp:
         archive = Path(temp) / "project.tar"
-        subprocess.run(["git", "archive", "--format=tar", "-o", str(archive), head, "UnityProject"],
+        subprocess.run(["git", "archive", "--format=tar", "-o", str(archive), head, "UnityProject", "tools/prepare-tv-export.py", "android/tv-pilot"],
                        cwd=ROOT, check=True)
         with tarfile.open(archive) as bundle:
             bundle.extractall(temp, filter="data")
@@ -72,7 +83,7 @@ def run(editor, output, font):
                         Path(temp) / "UnityProject", "-buildTarget", "Android", "-executeMethod",
                         "CreateClassroomPilot.ExportAndroidGradle", "-logFile", output / "tuanjie-export.log"],
                        env={**os.environ, "NOVA_TV_EXPORT_DIR": str(gradle)}, check=True)
-    subprocess.run([sys.executable, "-B", ROOT / "tools/prepare-tv-export.py", gradle], check=True)
+        subprocess.run([sys.executable, "-B", Path(temp) / "tools/prepare-tv-export.py", gradle], check=True)
     print(f"Prepared debug Gradle project: {gradle}. No APK has been built.")
 
 
@@ -82,5 +93,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--font", required=True, type=Path,
                         help="Local, unmodified Noto Sans CJK SC Regular OTF (Sans2.004); no automatic download.")
+    parser.add_argument("--committed-only", action="store_true",
+                        help="Explicitly export HEAD, leaving local changes (including Unity-generated files) untouched.")
     args = parser.parse_args()
-    run(args.editor, args.output, args.font)
+    run(args.editor, args.output, args.font, args.committed_only)

@@ -16,3 +16,8 @@
 
 /host/**/bin/
 /host/**/obj/
+
+# Local editor assistant and macOS filesystem metadata.
+/UnityProject/.codely-cli/
+/UnityProject/.codelyignore
+.DS_Store
