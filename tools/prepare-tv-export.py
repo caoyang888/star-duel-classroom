@@ -23,9 +23,14 @@ def named(parent, tag, name):
 
 
 def prepare(export):
-    manifests = [export / module / "src/main/AndroidManifest.xml" for module in ("launcher", "unityLibrary")]
+    libraries = [name for name in ("tuanjieLibrary", "unityLibrary")
+                 if (export / name / "src/main/AndroidManifest.xml").is_file()]
+    if len(libraries) != 1:
+        raise ValueError("Expected exactly one tuanjieLibrary or unityLibrary module.")
+    library = libraries[0]
+    manifests = [export / module / "src/main/AndroidManifest.xml" for module in ("launcher", library)]
     if not (export / "settings.gradle").is_file() or not all(path.is_file() for path in manifests):
-        raise ValueError("Expected an exported Android Gradle project with launcher and unityLibrary.")
+        raise ValueError("Expected an exported Android Gradle project with launcher and player library.")
     documents = [ET.parse(path) for path in manifests]
     roots = [doc.getroot() for doc in documents]
     apps = [root.find("application") for root in roots]
@@ -57,7 +62,7 @@ def prepare(export):
     sources = [(source.name, source.read_bytes()) for source in sorted(SOURCE.glob("*.java"))]
     if len(sources) != 2:
         raise ValueError("Missing Android TV bridge sources.")
-    java = export / "unityLibrary/src/main/java/net/novaclassroom/tv"
+    java = export / library / "src/main/java/net/novaclassroom/tv"
     drawable = export / "launcher/src/main/res/drawable"
     java.mkdir(parents=True, exist_ok=True)
     drawable.mkdir(parents=True, exist_ok=True)

@@ -23,10 +23,10 @@ LIBRARY = """<manifest xmlns:android="http://schemas.android.com/apk/res/android
 
 
 class TvExport(unittest.TestCase):
-    def fixture(self, root, library=LIBRARY):
+    def fixture(self, root, library=LIBRARY, module="unityLibrary"):
         (root / "settings.gradle").touch()
         result = []
-        for name, content in [("launcher", LAUNCHER), ("unityLibrary", library)]:
+        for name, content in [("launcher", LAUNCHER), (module, library)]:
             manifest = root / name / "src/main/AndroidManifest.xml"
             manifest.parent.mkdir(parents=True)
             manifest.write_text(content, encoding="utf-8")
@@ -55,6 +55,16 @@ class TvExport(unittest.TestCase):
             baseline = launcher.read_bytes(), library.read_bytes()
             patch.prepare(root)
             self.assertEqual(baseline, (launcher.read_bytes(), library.read_bytes()))
+
+    def test_real_tuanjie_library_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            launcher, library = self.fixture(root, module="tuanjieLibrary")
+            patch.prepare(root)
+            self.assertTrue((root / "tuanjieLibrary/src/main/java/net/novaclassroom/tv/NovaTvActivity.java").is_file())
+            activity = patch.ET.parse(library).find("application/activity")
+            self.assertEqual(activity.get(patch.A + "name"), patch.TV)
+            self.assertFalse((root / "unityLibrary").exists())
 
     def test_wrong_activity_leaves_export_intact(self):
         with tempfile.TemporaryDirectory() as folder:

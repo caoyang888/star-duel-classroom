@@ -57,6 +57,9 @@ internal static class CreateClassroomPilot
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             throw new InvalidOperationException("Run the locked editor with the Android build module and -buildTarget Android.");
         EnsureScene(requireBundledFont: true);
+        PlayerSettings.productName = "星穹对决 NOVA";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "net.novaclassroom.tv");
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
         EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
         EditorUserBuildSettings.buildAppBundle = false;
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
