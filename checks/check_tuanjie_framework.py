@@ -28,7 +28,7 @@ class FrameworkEditorProbe(unittest.TestCase):
 
             def command(args, **kwargs):
                 if args[1] == "-version":
-                    return probe.STAGE["LOCK"]["targetTuanjie"] + "\n"
+                    return probe.STAGE["LOCK"]["targetTuanjie"] + ".git.tuanjie/1.11/staging.13311235\n"
                 if args[1] == "status":
                     return b""
                 return "fixture-nova-revision\n"

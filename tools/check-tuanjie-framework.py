@@ -53,7 +53,7 @@ def run(editor, checkout, output):
     editor = editor.resolve(strict=True)
     version = subprocess.check_output([editor, "-version"], text=True, timeout=60)
     target = STAGE["LOCK"]["targetTuanjie"]
-    if target not in version.splitlines():
+    if not any(line.strip().split(".git.tuanjie/", 1)[0] == target for line in version.splitlines()):
         raise ValueError(f"Expected Tuanjie {target}; got {version.strip()}.")
     if subprocess.check_output(
         ["git", "status", "--porcelain", "--", "UnityProject", "Config", "tools", "checks/Nova.GameFramework.Checks"],

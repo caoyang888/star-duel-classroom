@@ -11,7 +11,7 @@ expected='2022.3.62t20'
 mkdir -p "$repo/artifacts"
 log="$repo/artifacts/tuanjie-create.log"
 version="$("$editor" -version)"
-if ! grep -Fqx "$expected" <<< "$version"; then
+if ! sed 's/\.git\.tuanjie\/.*$//' <<< "$version" | grep -Fqx "$expected"; then
   printf '需要团结 %s，实际输出：%s\n' "$expected" "$version" >&2
   exit 65
 fi

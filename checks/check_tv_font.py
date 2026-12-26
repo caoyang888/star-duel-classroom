@@ -71,7 +71,7 @@ class TvFont(unittest.TestCase):
             bridge.write_text("uncommitted bridge")
             editor = base / "fake-editor"
             editor.write_text("#!/usr/bin/env python3\nimport os, sys\nfrom pathlib import Path\n"
-                              "if '-version' in sys.argv:\n    print('2022.3.62t20')\n"
+                              "if '-version' in sys.argv:\n    print('2022.3.62t20.git.tuanjie/1.11/staging.13311235')\n"
                               "else:\n"
                               "    assert '2022.3.62t20' in (Path(sys.argv[sys.argv.index('-projectPath')+1]) / 'ProjectSettings/ProjectVersion.txt').read_text()\n"
                               "    Path(os.environ['NOVA_TV_EXPORT_DIR']).mkdir()\n")

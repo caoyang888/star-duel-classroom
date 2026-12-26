@@ -62,7 +62,7 @@ def run(editor, output, font, committed_only=False):
         ["git", "show", f"{head}:UnityProject/ProjectSettings/ProjectVersion.txt"],
         text=True, cwd=ROOT).splitlines()[0].split(": ", 1)[1]
     version = subprocess.check_output([editor, "-version"], text=True, timeout=60)
-    if expected not in version.splitlines():
+    if not any(line.strip().split(".git.tuanjie/", 1)[0] == expected for line in version.splitlines()):
         raise ValueError(f"Expected Tuanjie {expected}; got {version.strip()}.")
 
     output.mkdir()
